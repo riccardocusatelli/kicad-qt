@@ -586,6 +586,7 @@ bool SCH_SELECTION_TOOL::Init()
     auto linesSelection =        SCH_CONDITIONS::MoreThan( 0 ) && SCH_CONDITIONS::OnlyTypes( lineTypes );
     auto wireOrBusSelection =    SCH_CONDITIONS::Count( 1 )    && SCH_CONDITIONS::OnlyTypes( connectedLineTypes );
     auto connectedSelection =    SCH_CONDITIONS::MoreThan( 0 ) && SCH_CONDITIONS::OnlyTypes( connectedTypes );
+    auto multipleNetsSelection = SCH_CONDITIONS::MoreThan( 1 ) && SCH_CONDITIONS::OnlyTypes( connectedTypes );
     auto expandableSelection =
                                  SCH_CONDITIONS::MoreThan( 0 ) && SCH_CONDITIONS::HasTypes( expandConnectionGraphTypes );
     auto sheetSelection =        SCH_CONDITIONS::Count( 1 )    && SCH_CONDITIONS::OnlyTypes( sheetTypes );
@@ -742,6 +743,7 @@ bool SCH_SELECTION_TOOL::Init()
     menu.AddItem( SCH_ACTIONS::swapUnitLabels,          multipleUnitsSelection && schEditCondition && SCH_CONDITIONS::Idle, 250 );
     menu.AddItem( SCH_ACTIONS::swapPins,                multiplePinsSelection && schEditCondition && SCH_CONDITIONS::Idle && allowPinSwaps, 250 );
     menu.AddItem( SCH_ACTIONS::assignNetclass,          connectedSelection && SCH_CONDITIONS::Idle, 250 );
+    menu.AddItem( SCH_ACTIONS::createBusAlias,          multipleNetsSelection && SCH_CONDITIONS::Idle, 250 );
     menu.AddItem( SCH_ACTIONS::findNetInInspector,      connectedSelection && SCH_CONDITIONS::Idle, 250 );
     menu.AddItem( SCH_ACTIONS::editPageNumber,          schEditSheetPageNumberCondition, 250 );
 
@@ -770,6 +772,9 @@ void SCH_SELECTION_TOOL::Reset( RESET_REASON aReason )
         // Remove pointers to the selected items from containers without changing their
         // properties (as they are already deleted while a new sheet is loaded)
         m_selection.Clear();
+
+        if( m_grid )
+            m_grid->FullReset();
     }
 
     if( aReason == RESET_REASON::SHUTDOWN )
@@ -807,7 +812,11 @@ int SCH_SELECTION_TOOL::Main( const TOOL_EVENT& aEvent )
     m_frame->GetCanvas()->SetCurrentCursor( KICURSOR::ARROW );
 
     KIID lastRolloverItemId = niluuid;
-    EE_GRID_HELPER grid( m_toolMgr );
+
+    if( !m_grid )
+        m_grid = std::make_unique<EE_GRID_HELPER>( m_toolMgr );
+
+    EE_GRID_HELPER& grid = *m_grid;
 
     auto pinOrientation =
             []( EDA_ITEM* aItem )

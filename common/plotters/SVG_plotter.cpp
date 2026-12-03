@@ -784,7 +784,7 @@ void SVG_PLOTTER::PenTo( const VECTOR2I& pos, char plume )
 
 bool SVG_PLOTTER::StartPlot( const wxString& aPageNumber )
 {
-    KI_ASSERT( m_outputFile );
+    KI_CHECK( m_outputFile, false );
 
     std::string header = "<?xml version=\"1.0\" standalone=\"no\"?>\n"
                 " <!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \n"

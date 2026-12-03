@@ -53,6 +53,11 @@ public:
     virtual void OnParentSetupChanged() {};
 
     /**
+     * Rebuild every net after a netlist update moved items between nets
+     */
+    virtual void OnNetlistUpdated() {}
+
+    /**
      * Save the net inspector settings - called from EDA_EDIT_FRAME when hiding the panel
      */
     virtual void SaveSettings() {};
@@ -65,7 +70,7 @@ public:
     /**
      * Notification from file loader when board changed and connectivity rebuilt
      */
-    virtual void OnBoardChanged() {}
+    virtual void OnBoardChanged( bool aBoardLoaded ) {}
 
 protected:
     // User-driven UI events (override in derived classes as required)

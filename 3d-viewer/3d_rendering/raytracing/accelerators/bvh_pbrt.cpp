@@ -424,7 +424,7 @@ BVHBuildNode *BVH_PBRT::recursiveBuild ( std::vector<BVHPrimitiveInfo>& primitiv
                                          int start, int end, int* totalNodes,
                                          std::vector<const OBJECT_3D*>& orderedPrims )
 {
-    KI_ASSERT( totalNodes != nullptr );
+    KI_CHECK( totalNodes != nullptr, nullptr );
     KI_ASSERT( start >= 0 );
     KI_ASSERT( end   >= 0 );
     KI_ASSERT( start != end );
@@ -496,7 +496,7 @@ BVHBuildNode *BVH_PBRT::recursiveBuild ( std::vector<BVHPrimitiveInfo>& primitiv
 
                 const OBJECT_3D* obj = static_cast<const OBJECT_3D*>( m_primitives[ primitiveNr ] );
 
-                KI_ASSERT( obj != nullptr );
+                KI_CHECK2( obj != nullptr, continue );
 
                 orderedPrims.push_back( obj );
             }
@@ -794,10 +794,10 @@ BVHBuildNode *BVH_PBRT::emitLBVH( BVHBuildNode* &buildNodes, const std::vector<B
                                   std::vector<const OBJECT_3D*>& orderedPrims, int *orderedPrimsOffset, int bit )
 {
     KI_ASSERT( nPrimitives > 0 );
-    KI_ASSERT( totalNodes != nullptr );
-    KI_ASSERT( orderedPrimsOffset != nullptr );
+    KI_CHECK( totalNodes != nullptr, nullptr );
+    KI_CHECK( orderedPrimsOffset != nullptr, nullptr );
     KI_ASSERT( nPrimitives > 0 );
-    KI_ASSERT( mortonPrims != nullptr );
+    KI_CHECK( mortonPrims != nullptr, nullptr );
 
     if( ( bit == -1 ) || ( nPrimitives < m_maxPrimsInNode ) )
     {
@@ -889,7 +889,7 @@ BVHBuildNode *BVH_PBRT::emitLBVH( BVHBuildNode* &buildNodes, const std::vector<B
 BVHBuildNode *BVH_PBRT::buildUpperSAH( std::vector<BVHBuildNode*>& treeletRoots, int start,
                                        int end, int* totalNodes )
 {
-    KI_ASSERT( totalNodes != nullptr );
+    KI_CHECK( totalNodes != nullptr, nullptr );
     KI_ASSERT( start < end );
     KI_ASSERT( end <= (int)treeletRoots.size() );
 

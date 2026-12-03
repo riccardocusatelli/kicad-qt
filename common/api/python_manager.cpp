@@ -40,6 +40,10 @@ static constexpr size_t MAX_OUTPUT_LEN = 1024L * 1024L;
 
 PYTHON_MANAGER::PYTHON_MANAGER( const wxString& aInterpreterPath )
 {
+    // Normalizing an empty path yields the working directory
+    if( aInterpreterPath.IsEmpty() )
+        return;
+
     wxFileName path( aInterpreterPath );
     path.Normalize( FN_NORMALIZE_FLAGS );
     m_interpreterPath = path.GetFullPath();
@@ -50,6 +54,12 @@ long PYTHON_MANAGER::Execute( const std::vector<wxString>& aArgs,
         const std::function<void(int, const wxString&, const wxString&)>& aCallback,
         const wxExecuteEnv* aEnv, bool aSaveOutput )
 {
+    if( m_interpreterPath.IsEmpty() )
+    {
+        aCallback( -1, wxEmptyString, _( "No Python interpreter is configured" ) );
+        return 0;
+    }
+
     wxString              argsStr;
     std::vector<wxString> args = { m_interpreterPath };
 
@@ -87,6 +97,14 @@ long PYTHON_MANAGER::ExecuteSync( const std::vector<wxString>& aArgs,
                                   wxString* aStdout, wxString* aStderr,
                                   const wxExecuteEnv* aEnv )
 {
+    if( m_interpreterPath.IsEmpty() )
+    {
+        if( aStderr )
+            *aStderr = _( "No Python interpreter is configured" );
+
+        return -1;
+    }
+
     std::vector<wxString> args = { m_interpreterPath };
     wxString              argsStr;
 

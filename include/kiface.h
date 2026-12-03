@@ -275,6 +275,11 @@ struct KIFACE
      * Returns true if a load was started.
      */
     virtual bool LoadAllLibraries() { return false; }
+
+    virtual bool HandleApiRequest( const std::string& aRequest, std::string& aResponse )
+    {
+        return false;
+    }
 };
 
 

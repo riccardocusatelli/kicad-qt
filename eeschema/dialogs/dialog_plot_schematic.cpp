@@ -42,7 +42,9 @@
 #include <sch_painter.h>
 #include <wx/dirdlg.h>
 #include <wx/msgdlg.h>
+#include <wx/filedlg.h>
 #include <kiplatform/environment.h>
+#include <kiplatform/ui.h>
 
 #include <jobs/job_export_sch_plot.h>
 #include <confirm.h>
@@ -67,6 +69,8 @@ DIALOG_PLOT_SCHEMATIC::DIALOG_PLOT_SCHEMATIC( SCH_EDIT_FRAME* aEditFrame, wxWind
         m_browseButton->SetBitmap( KiBitmapBundle( BITMAPS::small_folder ) );
         m_MessagesBox->SetFileName( Prj().GetProjectPath() + wxT( "report.txt" ) );
 
+        m_sheetSizer->GetStaticBox()->Hide();
+
         SetupStandardButtons( { { wxID_OK,     _( "Plot All Pages" )    },
                                 { wxID_APPLY,  _( "Plot Current Page" ) },
                                 { wxID_CANCEL, _( "Close" )             } } );
@@ -87,6 +91,8 @@ DIALOG_PLOT_SCHEMATIC::DIALOG_PLOT_SCHEMATIC( SCH_EDIT_FRAME* aEditFrame, wxWind
             m_outputPath->SetToolTip( _( "Target file for the plot. Can be absolute or relative to the schematic "
                                          "main file location." ) );
         }
+
+        m_browseDrawingSheetButton->SetBitmap( KiBitmapBundle( BITMAPS::small_folder ) );
 
         SetupStandardButtons();
     }
@@ -112,7 +118,7 @@ bool DIALOG_PLOT_SCHEMATIC::TransferDataToWindow()
     if( !m_job )
     {
         EESCHEMA_SETTINGS* cfg = dynamic_cast<EESCHEMA_SETTINGS*>( Kiface().KifaceSettings() );
-        KI_ASSERT( cfg );
+        KI_CHECK( cfg, false );
 
         if( m_lineWidthCtrl->GetValue().IsEmpty() && cfg )
         {
@@ -179,6 +185,8 @@ bool DIALOG_PLOT_SCHEMATIC::TransferDataToWindow()
                 m_variantChoiceCtrl->SetSelection( idx );
         }
 
+        m_drawingSheet->SetValue( m_job->m_drawingSheet );
+
         // Must readjust dialog sizing after hiding plot format
         Layout();
         GetSizer()->SetSizeHints( this );
@@ -212,7 +220,11 @@ void DIALOG_PLOT_SCHEMATIC::onOutputDirectoryBrowseClicked( wxCommandEvent& even
         path = ResolveProjectPath( m_outputPath->GetValue(), &Prj() );
     }
 
+#ifdef __WXMAC__
+    wxDirDialog dirDialog( this, _( "Select Output Folder" ), path );
+#else
     wxDirDialog dirDialog( this, _( "Select Output Directory" ), path );
+#endif
 
     if( dirDialog.ShowModal() == wxID_CANCEL )
         return;
@@ -233,6 +245,23 @@ void DIALOG_PLOT_SCHEMATIC::onOutputDirectoryBrowseClicked( wxCommandEvent& even
     }
 
     m_outputPath->SetValue( dirName.GetFullPath() );
+}
+
+
+void DIALOG_PLOT_SCHEMATIC::onDrawingSheetBrowseClicked( wxCommandEvent& event )
+{
+    wxString     projectPath = Prj().GetProjectPath();
+    wxFileDialog openFileDialog( this, _( "Open Drawing Sheet" ), projectPath, wxEmptyString,
+                                 FILEEXT::DrawingSheetFileWildcard(), wxFD_OPEN );
+
+    KIPLATFORM::UI::AllowNetworkFileSystems( &openFileDialog );
+
+    if( openFileDialog.ShowModal() == wxID_CANCEL )
+        return;
+
+    wxString filePath = MakeRelativePathWithPrompt( this, openFileDialog.GetPath(), projectPath );
+
+    m_drawingSheet->SetValue( filePath );
 }
 
 
@@ -361,6 +390,8 @@ void DIALOG_PLOT_SCHEMATIC::OnPlotAll( wxCommandEvent& event )
             pngJob->m_dpi = m_pngDPI->GetValue();
             pngJob->m_antialias = m_pngAntialias->GetValue();
         }
+
+        m_job->m_drawingSheet = m_drawingSheet->GetValue();
 
         event.Skip(); // Allow normal close action
     }

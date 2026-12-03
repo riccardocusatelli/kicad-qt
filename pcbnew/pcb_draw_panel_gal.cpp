@@ -265,6 +265,23 @@ void PCB_DRAW_PANEL_GAL::applyHighContrastLayer( PCB_LAYER_ID aLayer, bool aOnly
     auto*      pcbSettings = static_cast<KIGFX::PCB_RENDER_SETTINGS*>( rSettings );
     const bool hidden = contrast && pcbSettings->m_ContrastModeDisplay == HIGH_CONTRAST_MODE::HIDDEN;
 
+    // Only a pure colour pass can be deferred. With contrast on, the branch below also
+    // changes visibility.
+    if( m_suppressRecolor && !contrast && !m_highContrastShown )
+    {
+        m_highContrastShown = contrast;
+        m_highContrastHidden = hidden;
+        m_recolorDeferred = true;
+        return;
+    }
+
+    // Without high contrast only an active mask layer changes item colours
+    if( aOnlyLayerChanged && !contrast && !m_highContrastShown && m_coloredLayer != UNDEFINED_LAYER
+        && !IsSolderMaskLayer( m_coloredLayer ) && !IsSolderMaskLayer( aLayer ) )
+    {
+        return;
+    }
+
     // Layers the canvas fades keep their item colours, unless high contrast hides inactive layers
     // now or did at the last switch
     if( aOnlyLayerChanged && pcbSettings->HasCanvasFadedLayers() && !hidden && !m_highContrastHidden )
@@ -284,6 +301,7 @@ void PCB_DRAW_PANEL_GAL::applyHighContrastLayer( PCB_LAYER_ID aLayer, bool aOnly
         m_view->UpdateAllLayersColor();
     }
 
+    m_coloredLayer = aLayer;
     m_highContrastShown = contrast;
     m_highContrastHidden = hidden;
 }
@@ -393,7 +411,7 @@ bool PCB_DRAW_PANEL_GAL::SwitchBackend( GAL_TYPE aGalType )
 {
     bool rv = EDA_DRAW_PANEL_GAL::SwitchBackend( aGalType );
     setDefaultLayerDeps();
-    m_gal->SetWorldUnitLength( 1e-9 /* 1 nm */ / 0.0254 /* 1 inch in meters */ );
+    m_gal->SetWorldUnitLength( PCB_WORLD_UNIT );
 
     // Whether the ratsnest is split depends on the canvas
     if( m_ratsnest && ( m_localRatsnest != nullptr ) != m_gal->HasRetainedScene() )

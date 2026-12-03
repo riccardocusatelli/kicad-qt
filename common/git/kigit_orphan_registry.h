@@ -36,6 +36,7 @@
 
 #include <trace_helpers.h>
 #include <core/ki_log.h>
+#include <git/kigit_trace.h>
 
 /**
  * Registry of background git cleanup threads that outlive the owning project
@@ -117,9 +118,7 @@ public:
                         }
                         catch( ... )
                         {
-                            KI_LOG_TRACE( traceGit,
-                                        "Orphan git thread [%s] threw an exception",
-                                        label.c_str() );
+                            KI_LOG_TRACE( KIGIT::traceKigit, "Orphan git thread [%s] threw an exception", label.c_str() );
                         }
 
                         {
@@ -136,7 +135,7 @@ public:
             throw;
         }
 
-        KI_LOG_TRACE( traceGit, "Registered orphan git thread [%s]", aLabel.c_str() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Registered orphan git thread [%s]", aLabel.c_str() );
         return true;
     }
 

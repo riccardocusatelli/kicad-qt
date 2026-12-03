@@ -29,7 +29,7 @@
 #include <fmt/format.h>
 
 #include <api/api_utils.h>
-#include <api/common/commands/cross_probe_commands.pb.h>
+#include <api/internal/cross_probe_commands.pb.h>
 
 #include "../common_ogl/ogl_utils.h"
 #include "eda_3d_canvas.h"
@@ -191,7 +191,7 @@ void EDA_3D_CANVAS::ReleaseOpenGL()
     if( m_glRC )
     {
         GL_CONTEXT_MANAGER* gl_mgr = GL_CONTEXT_MANAGER::Get();
-        KI_ASSERT( gl_mgr );
+        KI_CHECK2( gl_mgr, return );
 
         if( gl_mgr )
         {
@@ -1220,13 +1220,13 @@ void EDA_3D_CANVAS::onLeftUp( const MOUSE_STATE& aMouse )
 
         if( frame && frame->GetFrameType() == FRAME_PCB_DISPLAY3D )
         {
-            kiapi::common::commands::SyncSelection sync;
+            kiapi::internal::SyncSelection sync;
 
             if( footprint )
                 sync.add_items()->mutable_footprint()->set_reference( footprint->GetReference().ToUTF8() );
 
-            sync.set_mode( kiapi::common::commands::SyncSelectionMode::SSM_ITEMS_ONLY );
-            sync.set_context( kiapi::common::commands::SyncSelectionContext::SSC_IMPLICIT );
+            sync.set_mode( kiapi::internal::SyncSelectionMode::SSM_ITEMS_ONLY );
+            sync.set_context( kiapi::internal::SyncSelectionContext::SSC_IMPLICIT );
 
             std::string payload;
 

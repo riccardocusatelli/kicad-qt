@@ -59,6 +59,7 @@
 #include <pad.h>
 #include <footprint.h>
 #include <pcb_field.h>
+#include <zone_settings.h>
 #include <template_fieldnames.h>
 #include <settings/color_settings.h>
 #include <string_utils.h>
@@ -465,6 +466,18 @@ TOOLKIT_PG_PROPERTY* PCB_PROPERTIES_PANEL::createPGProperty( const PROPERTY_BASE
         PGSetEditor( prop, PG_EDITOR::FPID, m_frame );
     else if( aProperty->Name() == GetDefaultFieldName( FIELD_T::DATASHEET, UNTRANSLATED ) )
         PGSetEditor( prop, PG_EDITOR::URL, m_frame );
+    else if( aProperty->TypeHash() == TYPE_HASH( PLACEMENT_SOURCE_T ) )
+    {
+        // Apply Design Block Layout uses a temporary source that a board rule area cannot save.
+        PROPERTY_CHOICES choices = aProperty->Choices();
+        int              index = choices.Index( static_cast<int>( PLACEMENT_SOURCE_T::DESIGN_BLOCK ) );
+
+        if( index >= 0 )
+        {
+            choices.RemoveAt( index );
+            PGSetChoices( prop, choices );
+        }
+    }
     // OwnerHash is the class that registered the property.  Routed PCB_ARC items inherit
     // PCB_TRACK::Width, so this catches track arcs without changing unrelated "Width" properties.
     else if( aProperty->OwnerHash() == TYPE_HASH( PCB_TRACK ) && aProperty->Name() == _HKI( "Width" ) )

@@ -956,8 +956,8 @@ IMAGE* SPECCTRA_DB::makeIMAGE( BOARD* aBoard, FOOTPRINT* aFootprint )
 
                 isStartContour = iterator.IsEndContour();
 
-                KI_ASSERT( window );
-                KI_ASSERT( cutout );
+                KI_CHECK2( window, continue );
+                KI_CHECK2( cutout, continue );
 
                 VECTOR2I point( iterator->x, iterator->y );
 
@@ -1415,8 +1415,8 @@ void SPECCTRA_DB::FromBOARD( BOARD* aBoard )
 
                     isStartContour = iterator.IsEndContour();
 
-                    KI_ASSERT( window );
-                    KI_ASSERT( cutout );
+                    KI_CHECK2( window, continue );
+                    KI_CHECK2( cutout, continue );
 
                     VECTOR2I point( iterator->x, iterator->y );
 
@@ -1618,7 +1618,7 @@ void SPECCTRA_DB::FromBOARD( BOARD* aBoard )
                 continue;
 
             NETINFO_ITEM* net = aBoard->FindNet( netcode );
-            KI_ASSERT( net );
+            KI_CHECK2( net, continue );
 
             WIRE* wire = new WIRE( wiring );
 

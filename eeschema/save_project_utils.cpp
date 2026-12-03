@@ -22,6 +22,12 @@
 
 #include <save_project_utils.h>
 
+#include <wildcards_and_files_ext.h>
+
+#include <gestfich.h>
+
+#include <filesystem>
+
 #include <core/ki_assert.h>
 #include <core/ki_log.h>
 #include <schematic.h>
@@ -30,6 +36,77 @@
 #include <sch_sheet_path.h>
 #include <trace_helpers.h>
 #include <wx/translation.h>
+
+
+// Resolve a subsheet's absolute source and its Save As destination, left empty when it stays put
+static bool saveAsSheetPaths( SCHEMATIC& aSchematic, SCH_SCREEN* aScreen, const wxFileName& aOldRoot,
+                              const wxFileName& aNewRoot, bool aCopySubsheets, bool aIncludeExternSheets,
+                              wxFileName& aSrc, wxFileName& aDest )
+{
+    if( aScreen == aSchematic.RootScreen() )
+        return false;
+
+    // The virtual root's screen only holds the top-level sheets and has no file of its own
+    // A destination here would be a nameless path that callers turn into a stray ".kicad_sch"
+    if( aScreen == aSchematic.Root().GetScreen() )
+        return false;
+
+    aSrc = aScreen->GetFileName();
+
+    if( !aSrc.IsAbsolute() )
+        aSrc.MakeAbsolute( aOldRoot.GetPath() );
+
+    bool internalSheet = aSrc.GetPath().StartsWith( aOldRoot.GetPath() );
+
+    aDest.Clear();
+
+    if( aCopySubsheets && ( internalSheet || aIncludeExternSheets ) )
+    {
+        aDest = aSrc;
+
+        if( internalSheet && aDest.MakeRelativeTo( aOldRoot.GetPath() ) )
+            aDest.MakeAbsolute( aNewRoot.GetPath() );
+        else
+            aDest.Assign( aNewRoot.GetPath(), aDest.GetFullName() );
+    }
+
+    return true;
+}
+
+
+wxArrayString GetSaveAsOverwrittenFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
+                                         const wxFileName& aNewRoot, bool aCopySubsheets, bool aIncludeExternSheets )
+{
+    wxArrayString files;
+
+    for( size_t i = 0; i < aScreens.GetCount(); i++ )
+    {
+        SCH_SCREEN* screen = aScreens.GetScreen( i );
+
+        KI_CHECK2( screen, continue );
+
+        wxFileName src;
+        wxFileName dest;
+
+        if( !saveAsSheetPaths( aSchematic, screen, aOldRoot, aNewRoot, aCopySubsheets, aIncludeExternSheets, src,
+                               dest ) )
+        {
+            continue;
+        }
+
+        // Legacy sheets are written under a new extension, which the conversion warning checks
+        if( dest.GetExt() != FILEEXT::KiCadSchematicFileExtension || !dest.FileExists() )
+            continue;
+
+        // SameAs expands environment variables but the writer uses the literal path
+        std::error_code ec;
+
+        if( !std::filesystem::equivalent( ToFsPath( dest.GetFullPath() ), ToFsPath( src.GetFullPath() ), ec ) )
+            files.Add( dest.GetFullPath() );
+    }
+
+    return files;
+}
 
 
 bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
@@ -44,30 +121,17 @@ bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxF
 
         KI_CHECK2( screen, continue );
 
-        if( screen == aSchematic.RootScreen() )
-            continue;
+        wxFileName src;
+        wxFileName dest;
 
-        // The virtual root's screen only holds the top-level sheets and has no file of its own
-        // A destination here would be a nameless path that callers turn into a stray ".kicad_sch"
-        if( screen == aSchematic.Root().GetScreen() )
-            continue;
-
-        wxFileName src = screen->GetFileName();
-
-        if( !src.IsAbsolute() )
-            src.MakeAbsolute( aOldRoot.GetPath() );
-
-        bool internalSheet = src.GetPath().StartsWith( aOldRoot.GetPath() );
-
-        if( aCopySubsheets && ( internalSheet || aIncludeExternSheets ) )
+        if( !saveAsSheetPaths( aSchematic, screen, aOldRoot, aNewRoot, aCopySubsheets, aIncludeExternSheets, src,
+                               dest ) )
         {
-            wxFileName dest = src;
+            continue;
+        }
 
-            if( internalSheet && dest.MakeRelativeTo( aOldRoot.GetPath() ) )
-                dest.MakeAbsolute( aNewRoot.GetPath() );
-            else
-                dest.Assign( aNewRoot.GetPath(), dest.GetFullName() );
-
+        if( dest.IsOk() )
+        {
             KI_LOG_TRACE( tracePathsAndFiles, wxS( "Moving schematic from '%s' to '%s'." ),
                         screen->GetFileName(), dest.GetFullPath() );
 

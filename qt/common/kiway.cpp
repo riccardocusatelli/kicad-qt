@@ -24,6 +24,9 @@
  */
 
 #include <kiway.h>
+#include <mail_type.h>
+
+#include <algorithm>
 
 #include <QCoreApplication>
 #include <QMainWindow>
@@ -109,6 +112,34 @@ KIWAY_PLAYER* KIWAY::GetPlayerFrame( FRAME_T aFrameType )
 }
 
 
+namespace
+{
+
+// The frames that read the libraries a preload loads
+const FRAME_T LIBRARY_FRAMES[] = { FRAME_SCH,        FRAME_SCH_SYMBOL_EDITOR, FRAME_SCH_VIEWER,
+                                   FRAME_PCB_EDITOR, FRAME_FOOTPRINT_EDITOR,  FRAME_FOOTPRINT_VIEWER };
+
+} // namespace
+
+
+bool KIWAY::hasLibraryPlayer( FACE_T aFace )
+{
+    for( FRAME_T frame : LIBRARY_FRAMES )
+    {
+        if( KifaceType( frame ) == aFace && GetPlayerFrame( frame ) )
+            return true;
+    }
+
+    return false;
+}
+
+
+bool KIWAY::IsLibraryPreloadWanted( FACE_T aFace )
+{
+    return !( m_ctl & KFCTL_CPP_PROJECT_SUITE ) || hasLibraryPlayer( aFace );
+}
+
+
 KIWAY_PLAYER* KIWAY::Player( FRAME_T aFrameType, bool doCreate, QWidget* aParent )
 {
     // Since this will be called from python, cannot assume that code will
@@ -138,6 +169,12 @@ KIWAY_PLAYER* KIWAY::Player( FRAME_T aFrameType, bool doCreate, QWidget* aParent
             if( !kiface )
                 return nullptr;
 
+            // The manager skips its preload while no editor is open, so the first editor of a face loads for all
+            // The schematic editor preloads for itself once its project is open
+            const bool preload = ( m_ctl & KFCTL_CPP_PROJECT_SUITE ) && aFrameType != FRAME_SCH
+                                 && std::ranges::find( LIBRARY_FRAMES, aFrameType ) != std::end( LIBRARY_FRAMES )
+                                 && !hasLibraryPlayer( face_type );
+
             frame = KIWAY_PLAYER::FromWidget( kiface->CreateKiWindow(
                                             aParent,    // Parent window of frame in modal mode,
                                                         // NULL in non modal mode
@@ -148,7 +185,12 @@ KIWAY_PLAYER* KIWAY::Player( FRAME_T aFrameType, bool doCreate, QWidget* aParent
                                             ) );
 
             if( frame )
+            {
                 m_players[aFrameType] = frame;
+
+                if( preload )
+                    kiface->PreloadLibraries( this );
+            }
 
             return frame;
         }
@@ -382,5 +424,20 @@ void KIWAY::OnKiCadExit()
         // A dialog box is displayed if the frame of the project manager has unsaved changes
         if( EDA_BASE_FRAME* top = EDA_BASE_FRAME::FromWidget( m_top.data() ) )
             top->Close( false );
+    }
+}
+
+
+void KIWAY::ProjectSettingsReplaced()
+{
+    // Editors cache what they resolved from the settings, such as each net's netclass
+    for( auto [frame, mail] : { std::pair( FRAME_SCH, MAIL_SCH_PROJECT_SETTINGS_CHANGED ),
+                                std::pair( FRAME_PCB_EDITOR, MAIL_PCB_PROJECT_SETTINGS_CHANGED ) } )
+    {
+        if( Player( frame, false ) )
+        {
+            std::string payload;
+            ExpressMail( frame, mail, payload );
+        }
     }
 }

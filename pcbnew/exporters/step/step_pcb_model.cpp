@@ -29,6 +29,7 @@
 #include <wx/file.h>
 #include <wx/filename.h>
 #include <wx/filefn.h>
+#include <wx/scopeguard.h>
 #include <wx/sstream.h>
 #include <wx/stdpaths.h>
 #include <wx/stream.h>
@@ -58,6 +59,7 @@
 #include <board_stackup_manager/board_stackup.h>
 #include <board_stackup_manager/stackup_predefined_prms.h>
 #include <reporter.h>
+#include <scoped_set_reset.h>
 
 #include <exporters/u3d/writer.h>
 
@@ -165,6 +167,8 @@
 
 #include <macros.h>
 #include <convert_basic_shapes_to_polygon.h>
+
+thread_local STEP_PROBE_REPORTER* STEP_PROBE_REPORTER::s_active = nullptr;
 
 static constexpr double USER_PREC = 1e-4;
 static constexpr double USER_ANGLE_PREC = 1e-6;
@@ -1901,10 +1905,9 @@ bool STEP_PCB_MODEL::AddPolygonShapes( const SHAPE_POLY_SET* aPolyShapes, PCB_LA
 
 
 bool STEP_PCB_MODEL::AddComponent( const wxString& aBaseName, const wxString& aFileName,
-                                   const std::vector<wxString>& aAltFilenames,
-                                   const wxString& aRefDes, bool aBottom, VECTOR2D aPosition,
-                                   double aRotation, VECTOR3D aOffset, VECTOR3D aOrientation,
-                                   VECTOR3D aScale, bool aSubstituteModels )
+                                   const std::vector<std::pair<wxString, wxString>>& aAltFilenames,
+                                   const wxString& aRefDes, bool aBottom, VECTOR2D aPosition, double aRotation,
+                                   VECTOR3D aOffset, VECTOR3D aOrientation, VECTOR3D aScale, bool aSubstituteModels )
 {
     if( aFileName.empty() )
     {
@@ -3622,14 +3625,19 @@ bool STEP_PCB_MODEL::WriteXAO( const wxString& aFileName )
 
 
 bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& aFileName,
-                                    const std::vector<wxString>& aAltFilenames, VECTOR3D aScale,
-                                    TDF_Label& aLabel, bool aSubstituteModels,
-                                    wxString* aErrorMessage )
+                                    const std::vector<std::pair<wxString, wxString>>& aAltFilenames, VECTOR3D aScale,
+                                    TDF_Label& aLabel, bool aSubstituteModels, wxString* aErrorMessage,
+                                    const std::string* aCacheKey )
 {
     std::string fileNameUTF8 = aFileName.utf8_string();
 
-    std::string model_key = fileNameUTF8 + "_" + std::to_string( aScale.x ) + "_"
-                            + std::to_string( aScale.y ) + "_" + std::to_string( aScale.z );
+    auto cacheKey = [&]( const VECTOR3D& aKeyScale )
+    {
+        return fileNameUTF8 + "_" + std::to_string( aKeyScale.x ) + "_" + std::to_string( aKeyScale.y ) + "_"
+               + std::to_string( aKeyScale.z );
+    };
+
+    std::string model_key = aCacheKey ? *aCacheKey : cacheKey( aScale );
 
     MODEL_MAP::const_iterator mm = m_models.find( model_key );
 
@@ -3674,11 +3682,7 @@ bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& a
         // To export a compressed step file (.stpz or .stp.gz file), the best way is to
         // decaompress it in a temporaty file and load this temporary file
         wxFFileInputStream ifile( aFileName );
-        wxFileName         outFile( aFileName );
-
-        outFile.SetPath( wxStandardPaths::Get().GetTempDir() );
-        outFile.SetExt( wxT( "step" ) );
-        wxFileOffset size = ifile.GetLength();
+        wxFileOffset       size = ifile.GetLength();
 
         if( size == wxInvalidOffset )
         {
@@ -3687,6 +3691,15 @@ bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& a
                                 RPT_SEVERITY_ERROR );
             return false;
         }
+
+        // Unique so the cleanup below never removes a file another export or the user owns
+        wxFileName outFile( wxFileName::CreateTempFileName(
+                wxFileName( wxStandardPaths::Get().GetTempDir(), wxS( "kicad_stepz" ) ).GetFullPath() ) );
+
+        if( !outFile.IsOk() )
+            return false;
+
+        wxON_BLOCK_EXIT1( wxRemoveFile, outFile.GetFullPath() );
 
         {
             bool success = false;
@@ -3740,8 +3753,12 @@ bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& a
 
             if( success )
             {
-                success = getModelLabel( aBaseName, outFile.GetFullPath(), aAltFilenames,
-                                         VECTOR3D( 1.0, 1.0, 1.0 ), aLabel, false );
+                // Key the cache by the compressed file because a deleted temp name can be handed out again
+                // and at unit scale because that is the scale the expanded copy loads at
+                const std::string unitKey = cacheKey( VECTOR3D( 1.0, 1.0, 1.0 ) );
+
+                success = getModelLabel( aBaseName, outFile.GetFullPath(), aAltFilenames, VECTOR3D( 1.0, 1.0, 1.0 ),
+                                         aLabel, false, nullptr, &unitKey );
             }
 
             return success;
@@ -3799,13 +3816,11 @@ bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& a
 
                 if( !aAltFilenames.empty() )
                 {
-                    for( const wxString& altPath : aAltFilenames )
+                    for( const auto& [sourceExt, altPath] : aAltFilenames )
                     {
-                        wxFileName iterFn( altPath );
-
-                        if( iterFn.GetExt() == altExt )
+                        if( sourceExt == altExt )
                         {
-                            altFile = iterFn;
+                            altFile = wxFileName( altPath );
                             break;
                         }
                     }
@@ -3824,11 +3839,36 @@ bool STEP_PCB_MODEL::getModelLabel( const wxString& aBaseName, const wxString& a
                     // named "model.wrl" and "model.stp" referring to different parts.
                     // TODO: Fix model handling in v7.  Default models should only be STP.
                     //       Have option to override this in DISPLAY.
-                    if( getModelLabel( aBaseName, altFile.GetFullPath(), {},
-                                       VECTOR3D( 1.0, 1.0, 1.0 ), aLabel, false ) )
+                    STEP_PROBE_REPORTER probeReporter;
+                    bool                loaded = false;
+
+                    try
                     {
-                        return true;
+                        SCOPED_SET_RESET<REPORTER*>            reporterGuard( m_reporter, &probeReporter );
+                        SCOPED_SET_RESET<STEP_PROBE_REPORTER*> activeGuard( STEP_PROBE_REPORTER::s_active,
+                                                                            &probeReporter );
+
+                        loaded = getModelLabel( aBaseName, altFile.GetFullPath(), {}, VECTOR3D( 1.0, 1.0, 1.0 ),
+                                                aLabel, false );
                     }
+                    catch( const Standard_Failure& e )
+                    {
+                        // Fail through AddComponent so a throwing alternate still fails the export
+                        probeReporter.Flush( *m_reporter, false );
+
+                        if( aErrorMessage )
+                        {
+                            aErrorMessage->Printf( _( "Could not load '%s': %s" ), altFile.GetFullPath(),
+                                                   OccFailureMessage( e ) );
+                        }
+
+                        return false;
+                    }
+
+                    probeReporter.Flush( *m_reporter, loaded );
+
+                    if( loaded )
+                        return true;
                 }
             }
         }

@@ -98,6 +98,8 @@ public:
         m_adapter = aAdapter;
     }
 
+    bool UsesOtherLibraries() const override { return true; }
+
     bool SupportsConfigurationDialog() const override { return true; }
 
     /// The adapter the configuration dialog resolves the symbols with (may be null).

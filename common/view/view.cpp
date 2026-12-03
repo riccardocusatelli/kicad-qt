@@ -2123,7 +2123,7 @@ void VIEW::updateBbox( VIEW_ITEM* aItem )
 {
     std::vector<int> layers = aItem->ViewGetLayers();
 
-    KI_ASSERT( aItem->m_viewPrivData ); //must have a viewPrivData
+    KI_CHECK2( aItem->m_viewPrivData, return ); //must have a viewPrivData
 
     const BOX2I  new_bbox = aItem->ViewBBox();
 

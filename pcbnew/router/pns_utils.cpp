@@ -183,11 +183,17 @@ template <typename T> int sgn(T val) {
 }
 
 
+bool SegmentHullUsesNormalBranch( const SHAPE_SEGMENT& aSeg, int aClearance )
+{
+    const SEG& seg = aSeg.GetSeg();
+
+    return seg.A != seg.B && seg.Length() > aClearance / 10;
+}
+
+
 const SHAPE_LINE_CHAIN SegmentHull ( const SHAPE_SEGMENT& aSeg, int aClearance,
                                      int aWalkaroundThickness )
 {
-    const int kinkThreshold = aClearance / 10;
-
     int cl = aClearance + aWalkaroundThickness / 2;
     double d = (double)aSeg.GetWidth() / 2.0 + cl;
     double x = 2.0 / ( 1.0 + M_SQRT2 ) * d;
@@ -196,7 +202,7 @@ const SHAPE_LINE_CHAIN SegmentHull ( const SHAPE_SEGMENT& aSeg, int aClearance,
 
     const VECTOR2I a = aSeg.GetSeg().A;
     VECTOR2I b = aSeg.GetSeg().B;
-    int len = aSeg.GetSeg().Length();
+    const bool normalBranch = SegmentHullUsesNormalBranch( aSeg, aClearance );
     int w = b.x - a.x;
     int h = b.y - a.y;
 
@@ -213,7 +219,7 @@ const SHAPE_LINE_CHAIN SegmentHull ( const SHAPE_SEGMENT& aSeg, int aClearance,
     {
         if ( !IsSegment45Degree( aSeg.GetSeg() ) )
         {
-            if ( len <= kinkThreshold && len > 0 )
+            if ( !normalBranch )
             {
                 int ll = std::max( std::abs( w ), std::abs( h ) );
 
@@ -222,7 +228,7 @@ const SHAPE_LINE_CHAIN SegmentHull ( const SHAPE_SEGMENT& aSeg, int aClearance,
         }
         else
         {
-            if( len <= kinkThreshold )
+            if( !normalBranch )
             {
                 int delta45 = std::abs( std::abs(w) - std::abs(h) );
                 if( std::abs(w) <= 1 ) // almost vertical

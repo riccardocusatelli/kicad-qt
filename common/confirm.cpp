@@ -18,6 +18,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <common.h>
 #include <confirm.h>
 #include <kicad_message_dialog.h>
 
@@ -31,6 +32,8 @@
 #include <core/ki_log.h>
 #include <kiplatform/app.h>
 #include <wx/log.h>
+#include <wx/filename.h>
+
 /**
  * Flag to enable confirmation dialog debugging output.
  *
@@ -300,6 +303,23 @@ bool IsOK( wxWindow* aParent, const wxString& aMessage )
 }
 
 
+bool ConfirmAddedExtensionOverwrite( TOOLKIT_WINDOW_ARG aParent, const wxString& aDialogPath, const wxString& aSavePath )
+{
+    if( !AddedExtensionOverwritesFile( aDialogPath, aSavePath ) )
+        return true;
+
+    wxString msg = wxString::Format( _( "The file '%s' already exists. Overwrite it?" ), aSavePath );
+
+    // OK/Cancel relabelled as in IsOK, since a Yes/No dialog maps Escape to Yes
+    KICAD_MESSAGE_DIALOG dlg( aParent, msg, _( "Confirmation" ),
+                              wxOK | wxCANCEL | wxCANCEL_DEFAULT | wxCENTRE | wxICON_WARNING | wxSTAY_ON_TOP );
+
+    dlg.SetOKCancelLabels( _( "&Yes" ), _( "&No" ) );
+
+    return dlg.ShowModal() == wxID_OK;
+}
+
+
 int SelectSingleOption( wxWindow* aParent, const wxString& aTitle,
                         const wxString& aMessage, const wxArrayString& aOptions )
 {
@@ -331,4 +351,21 @@ bool WarnUserIfOperatingSystemUnsupported()
     dialog.ShowModal();
 
     return true;
+}
+
+
+wxString MakeRelativePathWithPrompt( TOOLKIT_WINDOW_ARG aParent, const wxString& aPath, const wxString& aProjectPath )
+{
+    wxString   baseDir = wxFileName::DirName( aProjectPath ).GetPathWithSep();
+    wxFileName targetPath( aPath );
+    wxFileName relPathTest( aPath );
+
+    // Test if making the path relative is possible before asking the user if they want to do it
+    if( relPathTest.MakeRelativeTo( baseDir ) )
+    {
+        if( IsOK( aParent, wxString::Format( _( "Do you want to use a path relative to\n'%s'?" ), baseDir ) ) )
+            targetPath.MakeRelativeTo( baseDir );
+    }
+
+    return targetPath.GetFullPath();
 }

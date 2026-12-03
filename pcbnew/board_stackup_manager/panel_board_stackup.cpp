@@ -1285,7 +1285,7 @@ bool PANEL_SETUP_BOARD_STACKUP::transferDataFromUIToStackup()
                 case 3:  item->SetSpecFreq( freq * 1e9, sub_item ); break;
                 case 2:  item->SetSpecFreq( freq * 1e6, sub_item ); break;
                 case 1:  item->SetSpecFreq( freq * 1e3, sub_item ); break;
-                default: item->SetSpecFreq( freq );                 break;
+                default: item->SetSpecFreq( freq, sub_item );       break;
                 }
             };
 
@@ -1689,7 +1689,7 @@ wxColor PANEL_SETUP_BOARD_STACKUP::getColorIconItem( int aRow )
 {
     BOARD_STACKUP_ITEM* st_item = dynamic_cast<BOARD_STACKUP_ITEM*>( GetStackupItem( aRow ) );
 
-    KI_ASSERT( st_item );
+    KI_CHECK( st_item, {} );
     wxColor color;
 
     if( ! st_item )
@@ -1709,7 +1709,7 @@ wxColor PANEL_SETUP_BOARD_STACKUP::getColorIconItem( int aRow )
         break;
     }
 
-    KI_ASSERT_MSG( color.IsOk(), wxT( "Invalid color in PCB stackup" ) );
+    KI_CHECK_MSG( color.IsOk(), {}, wxT( "Invalid color in PCB stackup" ) );
 
     return color;
 }

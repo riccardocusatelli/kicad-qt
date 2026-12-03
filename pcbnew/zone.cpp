@@ -900,9 +900,9 @@ void ZONE::CacheBoundingBox()
 }
 
 
-int ZONE::GetThermalReliefGap( PAD* aPad, wxString* aSource ) const
+int ZONE::GetThermalReliefGap( PAD* aPad, PCB_LAYER_ID aLayer, wxString* aSource ) const
 {
-    if( aPad->GetLocalThermalGapOverride() == 0 )
+    if( aPad->GetLocalThermalGapOverride( aLayer ) == 0 )
     {
         if( aSource )
             *aSource = _( "zone" );
@@ -910,7 +910,7 @@ int ZONE::GetThermalReliefGap( PAD* aPad, wxString* aSource ) const
         return m_thermalReliefGap;
     }
 
-    return aPad->GetLocalThermalGapOverride( aSource );
+    return aPad->GetLocalThermalGapOverride( aLayer, aSource );
 
 }
 
@@ -1766,6 +1766,31 @@ void ZONE::CacheTriangulation( PCB_LAYER_ID aLayer, const SHAPE_POLY_SET::TASK_S
         if( poly )
             poly->CacheTriangulation( false, aSubmitter );
     }
+}
+
+
+void ZONE::RemapIslands( PCB_LAYER_ID aLayer, std::vector<int> aDeleted )
+{
+    auto it = m_insulatedIslands.find( aLayer );
+
+    if( it == m_insulatedIslands.end() || it->second.empty() )
+        return;
+
+    std::sort( aDeleted.begin(), aDeleted.end() );
+
+    std::set<int> remapped;
+
+    for( int idx : it->second )
+    {
+        auto below = std::lower_bound( aDeleted.begin(), aDeleted.end(), idx );
+
+        if( below != aDeleted.end() && *below == idx )
+            continue;
+
+        remapped.insert( idx - static_cast<int>( below - aDeleted.begin() ) );
+    }
+
+    it->second = std::move( remapped );
 }
 
 

@@ -933,7 +933,7 @@ const TITLE_BLOCK& GERBVIEW_FRAME::GetTitleBlock() const
 
 void GERBVIEW_FRAME::SetTitleBlock( const TITLE_BLOCK& aTitleBlock )
 {
-    KI_ASSERT( m_gerberLayout );
+    KI_CHECK2( m_gerberLayout, return );
     m_gerberLayout->SetTitleBlock( aTitleBlock );
 }
 
@@ -1116,7 +1116,7 @@ void GERBVIEW_FRAME::setupUIConditions()
     ACTION_MANAGER*   mgr = m_toolManager->GetActionManager();
     EDITOR_CONDITIONS cond( this );
 
-    KI_ASSERT( mgr );
+    KI_CHECK2( mgr, return );
 
 #define ENABLE( x ) ACTION_CONDITIONS().Enable( x )
 #define CHECK( x )  ACTION_CONDITIONS().Check( x )

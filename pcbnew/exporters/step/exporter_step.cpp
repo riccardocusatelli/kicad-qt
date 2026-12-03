@@ -102,7 +102,10 @@ protected:
         msg += wxT( "\n" );
 #endif
 
-        m_reporter->Report( msg, getSeverity( theGravity ) );
+        // A probe on this thread decides the severity once it knows whether the alternate loaded
+        REPORTER* reporter = STEP_PROBE_REPORTER::s_active ? STEP_PROBE_REPORTER::s_active : m_reporter;
+
+        reporter->Report( msg, getSeverity( theGravity ) );
     }
 
 private:
@@ -600,10 +603,10 @@ bool EXPORTER_STEP::buildFootprint3DShapes( FOOTPRINT* aFootprint, const VECTOR2
         wxString baseName =
                 fp_model.m_Filename.AfterLast( '/' ).AfterLast( '\\' ).BeforeLast( '.' );
 
-        std::vector<wxString> altFilenames;
+        std::vector<std::pair<wxString, wxString>> altFilenames;
 
         // Add embedded files to alternative filenames
-        if( fp_model.m_Filename.StartsWith( FILEEXT::KiCadUriPrefix + "://" ) )
+        if( m_params.m_SubstModels && fp_model.m_Filename.StartsWith( FILEEXT::KiCadUriPrefix + "://" ) )
         {
             for( const EMBEDDED_FILES* filesPtr : embeddedFilesStack )
             {
@@ -611,7 +614,12 @@ bool EXPORTER_STEP::buildFootprint3DShapes( FOOTPRINT* aFootprint, const VECTOR2
 
                 for( auto& [fname, file] : map )
                 {
-                    if( fname.BeforeLast( '.' ) == baseName )
+                    wxString stem = fname.BeforeLast( '.' );
+
+                    if( fname.EndsWith( wxS( ".step.gz" ) ) || fname.EndsWith( wxS( ".stp.gz" ) ) )
+                        stem = stem.BeforeLast( '.' );
+
+                    if( stem == baseName )
                     {
                         wxFileName temp_file = filesPtr->GetTemporaryFileName( fname );
 
@@ -623,7 +631,8 @@ bool EXPORTER_STEP::buildFootprint3DShapes( FOOTPRINT* aFootprint, const VECTOR2
                         if( mainPath == altPath )
                             continue;
 
-                        altFilenames.emplace_back( altPath );
+                        // Match on the embedded name since cache files keep only the model extension
+                        altFilenames.emplace_back( fname.Mid( baseName.length() + 1 ), altPath );
                     }
                 }
             }

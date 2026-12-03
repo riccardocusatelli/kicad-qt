@@ -74,6 +74,14 @@ public:
     static FACE_T KifaceType( FRAME_T aFrameType );
 
     /**
+     * Under the project manager the libraries of a face load once an editor that uses them is open, since they
+     * stay in memory for as long as the process lives.  Call from the main thread only.
+     *
+     * @return true when the kiface of aFace should preload its libraries now.
+     */
+    bool IsLibraryPreloadWanted( FACE_T aFace );
+
+    /**
      * Return the #KIWAY_PLAYER* given a FRAME_T.
      *
      * If it is not already created, the required KIFACE is found and loaded and initialized
@@ -152,6 +160,9 @@ public:
      */
     void ProjectChanged() override;
 
+    /// The project file was replaced and reloaded: tell the editors to drop what they resolved from it.
+    void ProjectSettingsReplaced() override;
+
     /**
      * Tell this KIWAY about the top most frame in the program and optionally allows it to
      * play the role of one of the KIWAY_PLAYERs if launched from single_top.cpp.
@@ -176,6 +187,9 @@ private:
 
     /// Get the frame of a player, or nullptr if it doesn't exist (anymore).
     KIWAY_PLAYER* GetPlayerFrame( FRAME_T aFrameType );
+
+    /// True when an editor or viewer that uses the libraries of aFace is open
+    bool hasLibraryPlayer( FACE_T aFace );
 
     QPointer<QMainWindow> m_top;            // Usually m_top is the Project manager
     QPointer<QWidget>     m_blockingDialog;

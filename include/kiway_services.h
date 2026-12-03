@@ -63,6 +63,9 @@ public:
     /// The common settings have changed: tell every participant.
     virtual void CommonSettingsChanged( int aFlags = 0 ) = 0;
 
+    /// The project file was replaced on disk and reloaded: the editors drop what they resolved from it.
+    virtual void ProjectSettingsReplaced() {}
+
     /// Open the document @a aSpec in the KIFACE @a aFace for the API server @a aServer.
     bool ProcessApiOpenDocument( FACE_T aFace, const KIFACE::DOCUMENT_SPEC& aSpec,
                                  KICAD_API_SERVER* aServer, wxString* aError = nullptr )
@@ -95,6 +98,14 @@ public:
         }
 
         return kiface->HandleApiCloseDocument( aSpec, aServer, aError );
+    }
+
+    /// Hand an internal API request to the KIFACE @a aFace.
+    bool ProcessApiRequest( FACE_T aFace, const std::string& aRequest, std::string& aResponse )
+    {
+        KIFACE* kiface = KiFACE( aFace );
+
+        return kiface && kiface->HandleApiRequest( aRequest, aResponse );
     }
 };
 

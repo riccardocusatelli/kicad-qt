@@ -717,7 +717,7 @@ bool EDA_DRAW_PANEL_GAL::DoRePaint( bool aAllowSkip )
 
     ( *m_PaintEventCounter )++;
 
-    KI_ASSERT( m_painter );
+    KI_CHECK( m_painter, false );
 
     KIGFX::RENDER_SETTINGS* settings =
             static_cast<KIGFX::RENDER_SETTINGS*>( m_painter->GetSettings() );

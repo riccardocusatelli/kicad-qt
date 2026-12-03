@@ -41,6 +41,7 @@
 #include <jobs/job_export_pcb_gencad.h>
 #include <jobs/job_export_pcb_gerber.h>
 #include <jobs/job_export_pcb_gerbers.h>
+#include <jobs/job_export_pcb_hyperlynx.h>
 #include <jobs/job_export_pcb_idf.h>
 #include <jobs/job_export_pcb_ipc2581.h>
 #include <jobs/job_export_pcb_odb.h>
@@ -54,6 +55,10 @@
 #include <jobs/job_pcb_drc.h>
 #include <jobs/job_pcb_render.h>
 #include <kiway.h>
+#include <wx/filedlg.h>
+#include <common.h>
+#include <kiplatform/ui.h>
+#include <wildcards_and_files_ext.h>
 #include <kiway_mail.h>
 #include <mail_type.h>
 #include <pcb_edit_frame.h>
@@ -237,6 +242,67 @@ PCBNEW_JOBS_HANDLER_GUI::PCBNEW_JOBS_HANDLER_GUI( KIWAY* aKiway ) :
 
                         DIALOG_BOARD_STACKUP_JOB dlg( parent, stackupJob );
                         return dlg.ShowModal() == wxID_OK;
+                    } );
+    RegisterConfig( "hyperlynx",
+                    [this]( JOB* job, wxWindow* aParent ) -> bool
+                    {
+                        JOB_EXPORT_PCB_HYPERLYNX* hyperlynxJob = dynamic_cast<JOB_EXPORT_PCB_HYPERLYNX*>( job );
+
+                        PCB_EDIT_FRAME* editFrame = boardEditor();
+
+                        KI_CHECK( hyperlynxJob && editFrame, false );
+
+                        if( hyperlynxJob->m_filename.IsEmpty() && editFrame->GetBoard() )
+                        {
+                            wxFileName boardName = editFrame->GetBoard()->GetFileName();
+                            hyperlynxJob->m_filename = boardName.GetFullPath();
+                        }
+
+                        wxWindow* parent = aParent ? aParent : static_cast<wxWindow*>( editFrame );
+
+                        const wxString& configuredPath = hyperlynxJob->GetConfiguredOutputPath();
+                        wxFileName      outputPath( configuredPath );
+
+                        if( configuredPath.IsEmpty() )
+                        {
+                            outputPath = hyperlynxJob->m_filename;
+                            outputPath.SetExt( FILEEXT::HyperlynxFileExtension );
+                        }
+
+                        wxFileName configuredFile( configuredPath );
+                        wxString   initialDirectory = outputPath.GetPath();
+
+                        if( !outputPath.IsAbsolute() )
+                        {
+                            if( initialDirectory.IsEmpty() )
+                                initialDirectory = wxS( "." );
+
+                            initialDirectory = ResolveProjectPath( initialDirectory, &editFrame->Prj() );
+                        }
+
+                        wxFileDialog dlg( parent, _( "Export Hyperlynx Layout" ), initialDirectory,
+                                          outputPath.GetFullName(), FILEEXT::HyperlynxFileWildcard(),
+                                          wxFD_SAVE | wxFD_OVERWRITE_PROMPT );
+
+                        KIPLATFORM::UI::AllowNetworkFileSystems( &dlg );
+
+                        if( dlg.ShowModal() != wxID_OK )
+                            return false;
+
+                        outputPath = dlg.GetPath();
+                        outputPath.SetExt( FILEEXT::HyperlynxFileExtension );
+
+                        // Keep the jobset destination when the user accepts the starting directory.
+                        if( ( configuredPath.IsEmpty() || !configuredFile.IsAbsolute() )
+                            && wxFileName::DirName( dlg.GetDirectory() ).SameAs( wxFileName::DirName( initialDirectory ) ) )
+                        {
+                            configuredFile.SetFullName( outputPath.GetFullName() );
+                            outputPath = configuredFile;
+                        }
+
+                        hyperlynxJob->SetConfiguredOutputPath( outputPath.GetFullPath() );
+
+                        return true;
                     } );
     RegisterConfig( "gerber",
                     [this]( JOB* job, wxWindow* aParent ) -> bool

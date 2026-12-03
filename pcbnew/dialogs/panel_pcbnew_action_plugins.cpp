@@ -234,7 +234,7 @@ void PANEL_PCBNEW_ACTION_PLUGINS::OnReloadButtonClick( wxCommandEvent& event )
 bool PANEL_PCBNEW_ACTION_PLUGINS::TransferDataFromWindow()
 {
     PCBNEW_SETTINGS* settings = dynamic_cast<PCBNEW_SETTINGS*>( Kiface().KifaceSettings() );
-    KI_ASSERT( settings );
+    KI_CHECK( settings, false );
 
     API_PLUGIN_MANAGER& mgr = PgmGui().GetPluginManager();
 

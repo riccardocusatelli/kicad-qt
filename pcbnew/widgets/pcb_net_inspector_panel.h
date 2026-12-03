@@ -24,6 +24,7 @@
 #include <project/project_local_settings.h>
 #include <widgets/net_inspector_panel.h>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -54,6 +55,8 @@ public:
      */
     void OnParentSetupChanged() override;
 
+    void OnNetlistUpdated() override;
+
     /*
      * BOARD_LISTENER implementation
      */
@@ -70,7 +73,7 @@ public:
                                  std::vector<BOARD_ITEM*>& aChangedItems ) override;
 
     /// Update panel when board is changed
-    void OnBoardChanged() override;
+    void OnBoardChanged( bool aBoardLoaded ) override;
 
     /// Prepare the panel when shown in the editor
     void OnShowPanel() override;
@@ -116,10 +119,17 @@ private:
     std::vector<CN_ITEM*> relevantConnectivityItems() const;
 
     /// Filter to determine whether a board net should be included in the net inspector
-    bool netFilterMatches( NETINFO_ITEM* aNet, PANEL_NET_INSPECTOR_SETTINGS* cfg = nullptr ) const;
+    bool netFilterMatches( NETINFO_ITEM* aNet, const PANEL_NET_INSPECTOR_SETTINGS* cfg = nullptr ) const;
+
+    /// The loaded project's inspector settings, or the panel's own while no project board is loaded
+    PANEL_NET_INSPECTOR_SETTINGS&       settings();
+    const PANEL_NET_INSPECTOR_SETTINGS& settings() const;
 
     /// Rebuilds the net inspector list, removing all previous entries
     void buildNetsList( bool rebuildColumns = false );
+
+    /// Rebuilds the net inspector list once the current event finishes, merging repeat requests
+    void scheduleNetsListRebuild( bool aRebuildColumns );
 
     /// Build the required columns in the net inspector grid
     void buildColumns();
@@ -171,6 +181,12 @@ private:
 
     /// Handle an application-level change of units
     void onUnitsChanged( wxCommandEvent& event );
+
+    /// Drops every row before the frame deletes the board whose nets they point at
+    void onFrameBoardChanging();
+
+    /// Follows the frame to its new board without listing or listening to it
+    void onFrameBoardChanged();
 
     /// Handle a net row(s) context menu selection
     void onContextMenuSelection( wxCommandEvent& event );
@@ -245,6 +261,9 @@ private:
     /// The panel is shown on the screen (the board changes are ignored when it is hidden).
     bool isPanelShown() const;
 
+    /// Run @a aFunction from the event loop, unless the panel is deleted first.
+    void runLater( std::function<void()> aFunction );
+
     /// The view has been displayed (its settings can be saved).
     bool isViewDisplayed() const;
 
@@ -291,6 +310,11 @@ private:
      */
     bool m_inReporting = false;
     bool m_inBuildNetsList = false;
+    bool m_rebuildPending = false;
+    bool m_rebuildColumnsPending = false;
+
+    /// Settings while no project board is loaded, so they never overwrite a project's
+    PANEL_NET_INSPECTOR_SETTINGS m_fallbackSettings;
 
     /*
      * Status flags to indicate whether a board has been loaded in this control's

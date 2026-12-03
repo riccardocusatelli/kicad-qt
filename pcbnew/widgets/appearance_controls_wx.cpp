@@ -35,6 +35,8 @@
 #include <pcb_track.h>
 #include <eda_list_dialog.h>
 #include <string_utils.h>
+#include <math/util.h>
+#include <widgets/ui_common.h>
 #include <footprint_edit_frame.h>
 #include <confirm.h>
 #include <pcb_display_options.h>
@@ -366,7 +368,7 @@ APPEARANCE_CONTROLS::APPEARANCE_CONTROLS( PCB_BASE_FRAME* aParent, wxWindow* aFo
     int screenHeight   = wxSystemSettings::GetMetric( wxSYS_SCREEN_Y );
     m_iconProvider     = new ROW_ICON_PROVIDER( KIUI::c_IndicatorSizeDIP, this );
     m_pointSize        = wxSystemSettings::GetFont( wxSYS_DEFAULT_GUI_FONT ).GetPointSize();
-    m_layerPanelColour = m_panelLayers->GetBackgroundColour().ChangeLightness( 110 );
+    m_layerPanelColour = KIUI::GetBackgroundColour( m_panelLayers ).ChangeLightness( 110 );
     SetBorders( true, false, false, false );
 
     m_layersOuterSizer = new wxBoxSizer( wxVERTICAL );
@@ -485,13 +487,13 @@ APPEARANCE_CONTROLS::APPEARANCE_CONTROLS( PCB_BASE_FRAME* aParent, wxWindow* aFo
                                   new GRID_CELL_COLOR_RENDERER( m_frame, SWATCH_SMALL ),
                                   new GRID_CELL_COLOR_SELECTOR( m_frame, m_netsGrid ) );
 
-    m_netsTable = new NET_GRID_TABLE( m_frame, m_panelNets->GetBackgroundColour() );
+    m_netsTable = new NET_GRID_TABLE( m_frame, KIUI::GetBackgroundColour( m_panelNets ) );
     m_netsGrid->SetTable( m_netsTable, true );
     m_netsGrid->SetColLabelSize( 0 );
 
     m_netsGrid->SetSelectionMode( wxGrid::wxGridSelectRows );
     m_netsGrid->SetSelectionForeground( m_netsGrid->GetDefaultCellTextColour() );
-    m_netsGrid->SetSelectionBackground( m_panelNets->GetBackgroundColour() );
+    m_netsGrid->SetSelectionBackground( KIUI::GetBackgroundColour( m_panelNets ) );
 
     const int cellPadding      = 6;
 #ifdef __WXMAC__
@@ -1077,7 +1079,7 @@ void APPEARANCE_CONTROLS::OnDarkModeToggle()
     // overriding some virtual method or responding to some wxWidgets event so that the parent
     // doesn't have to know what it contains.  But, that's not where we are, so... :shrug:
 
-    m_layerPanelColour = m_panelLayers->GetBackgroundColour().ChangeLightness( 110 );
+    m_layerPanelColour = KIUI::GetBackgroundColour( m_panelLayers ).ChangeLightness( 110 );
 
     m_windowLayers->SetBackgroundColour( m_layerPanelColour );
 
@@ -1880,13 +1882,13 @@ void APPEARANCE_CONTROLS::syncObjectSettings()
               && m_objectSettingsMap.count( LAYER_FILLED_SHAPES )
               && m_objectSettingsMap.count( LAYER_OUTSIDE_GROUP_OPACITY ) );
 
-    m_objectSettingsMap[LAYER_TRACKS]->ctl_opacity->SetValue( opts.m_TrackOpacity * 100 );
-    m_objectSettingsMap[LAYER_VIAS]->ctl_opacity->SetValue( opts.m_ViaOpacity * 100 );
-    m_objectSettingsMap[LAYER_PADS]->ctl_opacity->SetValue( opts.m_PadOpacity * 100 );
-    m_objectSettingsMap[LAYER_ZONES]->ctl_opacity->SetValue( opts.m_ZoneOpacity * 100 );
-    m_objectSettingsMap[LAYER_DRAW_BITMAPS]->ctl_opacity->SetValue( opts.m_ImageOpacity * 100 );
-    m_objectSettingsMap[LAYER_FILLED_SHAPES]->ctl_opacity->SetValue( opts.m_FilledShapeOpacity * 100 );
-    m_objectSettingsMap[LAYER_OUTSIDE_GROUP_OPACITY]->ctl_opacity->SetValue( opts.m_OutsideGroupOpacity * 100 );
+    m_objectSettingsMap[LAYER_TRACKS]->ctl_opacity->SetValue( KiROUND( opts.m_TrackOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_VIAS]->ctl_opacity->SetValue( KiROUND( opts.m_ViaOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_PADS]->ctl_opacity->SetValue( KiROUND( opts.m_PadOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_ZONES]->ctl_opacity->SetValue( KiROUND( opts.m_ZoneOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_DRAW_BITMAPS]->ctl_opacity->SetValue( KiROUND( opts.m_ImageOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_FILLED_SHAPES]->ctl_opacity->SetValue( KiROUND( opts.m_FilledShapeOpacity * 100 ) );
+    m_objectSettingsMap[LAYER_OUTSIDE_GROUP_OPACITY]->ctl_opacity->SetValue( KiROUND( opts.m_OutsideGroupOpacity * 100 ) );
 }
 
 

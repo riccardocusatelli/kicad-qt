@@ -129,17 +129,7 @@ void PCB_NET_INSPECTOR_PANEL::buildColumns()
 
     const int staticColumns = COLUMN_LAST_STATIC_COL + 1;
 
-    // If we have not yet loaded the first board, use a dummy local settings object to ensure we
-    // don't over-write existing board settings (note that PCB_EDIT_FRAME loads the local settings
-    // object prior to loading the board; the two are not synced and we need to account for that)
-    PANEL_NET_INSPECTOR_SETTINGS  tempCfg;
-    PANEL_NET_INSPECTOR_SETTINGS* cfg = &tempCfg;
-
-    if( m_boardLoaded )
-    {
-        PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-        cfg = &localSettings.m_NetInspectorPanel;
-    }
+    PANEL_NET_INSPECTOR_SETTINGS* cfg = &settings();
 
     // Reset the column display settings if column count doesn't match
     const int totalNumColumns = staticColumns + m_board->GetCopperLayerCount();
@@ -396,6 +386,7 @@ void PCB_NET_INSPECTOR_PANEL::readFilterSettings( const PANEL_NET_INSPECTOR_SETT
     m_filterByNetName = aCfg->filter_by_net_name;
     m_filterByNetclass = aCfg->filter_by_netclass;
     m_showZeroPadNets = aCfg->show_zero_pad_nets;
+    m_showUnconnectedNets = aCfg->show_unconnected_nets;
     m_showTimeDomainDetails = aCfg->show_time_domain_details;
     m_groupByNetclass = aCfg->group_by_netclass;
     m_groupByNetChain = aCfg->group_by_net_chain;
@@ -433,14 +424,10 @@ void PCB_NET_INSPECTOR_PANEL::fillDataModel( const PANEL_NET_INSPECTOR_SETTINGS*
 }
 
 
-bool PCB_NET_INSPECTOR_PANEL::netFilterMatches( NETINFO_ITEM*                 aNet,
-                                                PANEL_NET_INSPECTOR_SETTINGS* cfg ) const
+bool PCB_NET_INSPECTOR_PANEL::netFilterMatches( NETINFO_ITEM* aNet, const PANEL_NET_INSPECTOR_SETTINGS* cfg ) const
 {
     if( cfg == nullptr )
-    {
-        PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-        cfg = &localSettings.m_NetInspectorPanel;
-    }
+        cfg = &settings();
 
     // Never show an unconnected net
     if( aNet->GetNetCode() <= 0 )
@@ -762,18 +749,20 @@ wxString PCB_NET_INSPECTOR_PANEL::formatDelay( const int64_t aValue ) const
 }
 
 
-void PCB_NET_INSPECTOR_PANEL::OnBoardChanged()
+void PCB_NET_INSPECTOR_PANEL::OnBoardChanged( bool aBoardLoaded )
 {
     m_board = m_frame->GetBoard();
 
     if( m_board )
         m_board->AddListener( this );
 
-    m_boardLoaded = true;
+    m_boardLoaded = aBoardLoaded;
     m_boardLoading = true;
 
-    const PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    auto&                   cfg = localSettings.m_NetInspectorPanel;
+    if( !aBoardLoaded )
+        m_fallbackSettings = PANEL_NET_INSPECTOR_SETTINGS();
+
+    const PANEL_NET_INSPECTOR_SETTINGS& cfg = settings();
     setSearchText( cfg.filter_text );
 
     // Skip the full net solve while hidden; OnShowPanel() rebuilds from scratch when revealed
@@ -938,10 +927,52 @@ void PCB_NET_INSPECTOR_PANEL::OnBoardItemsRemoved( BOARD& aBoard, std::vector<BO
 
 void PCB_NET_INSPECTOR_PANEL::OnBoardNetSettingsChanged( BOARD& aBoard )
 {
-    if( !isPanelShown() )
+    if( isPanelShown() )
+        scheduleNetsListRebuild( false );
+}
+
+
+PANEL_NET_INSPECTOR_SETTINGS& PCB_NET_INSPECTOR_PANEL::settings()
+{
+    // The frame loads a project's settings before its board, so use them only once that board is loaded
+    if( m_boardLoaded )
+        return Pgm().GetSettingsManager().Prj().GetLocalSettings().m_NetInspectorPanel;
+
+    return m_fallbackSettings;
+}
+
+
+const PANEL_NET_INSPECTOR_SETTINGS& PCB_NET_INSPECTOR_PANEL::settings() const
+{
+    if( m_boardLoaded )
+        return Pgm().GetSettingsManager().Prj().GetLocalSettings().m_NetInspectorPanel;
+
+    return m_fallbackSettings;
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::scheduleNetsListRebuild( bool aRebuildColumns )
+{
+    m_rebuildColumnsPending |= aRebuildColumns;
+
+    if( m_rebuildPending )
         return;
 
-    buildNetsList();
+    // One settings change can sync nets several times, so rebuild once after the last
+    m_rebuildPending = true;
+
+    runLater(
+            [this]()
+            {
+                bool rebuildColumns = m_rebuildColumnsPending;
+
+                m_rebuildPending = false;
+                m_rebuildColumnsPending = false;
+
+                // Columns follow the stackup, and OnShowPanel() does not rebuild them
+                if( rebuildColumns || isPanelShown() )
+                    buildNetsList( rebuildColumns );
+            } );
 }
 
 
@@ -1005,7 +1036,33 @@ void PCB_NET_INSPECTOR_PANEL::onClearHighlighting()
 void PCB_NET_INSPECTOR_PANEL::OnParentSetupChanged()
 {
     // Rebuilt the nets list, and force rebuild of columns in case the stackup has changed
-    buildNetsList( true );
+    scheduleNetsListRebuild( true );
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::OnNetlistUpdated()
+{
+    // Item updates only refresh the nets that items moved to, not the nets they left
+    if( isPanelShown() )
+        scheduleNetsListRebuild( false );
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::onFrameBoardChanging()
+{
+    if( m_board )
+        m_board->RemoveListener( this );
+
+    // Settings belong to the outgoing project until OnBoardChanged() takes the next board
+    m_boardLoaded = false;
+    m_dataModel->deleteAllItems();
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::onFrameBoardChanged()
+{
+    // Listen from OnBoardChanged(), since the first net sync of a fresh board would queue a second full solve
+    m_board = m_frame->GetBoard();
 }
 
 
@@ -1504,13 +1561,11 @@ void PCB_NET_INSPECTOR_PANEL::onAddNet()
 
 void PCB_NET_INSPECTOR_PANEL::SaveSettings()
 {
-    // Don't save settings if a board has not yet been loaded or the panel hasn't been displayed.
-    // Events fire while we set up the panel which overwrite the settings we haven't yet loaded.
-    if( !isViewDisplayed() || !m_boardLoaded || m_boardLoading )
+    // Skip while a board loads or before the panel is shown, when setup events would overwrite unloaded settings
+    if( !isViewDisplayed() || m_boardLoading )
         return;
 
-    PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    auto&                   cfg = localSettings.m_NetInspectorPanel;
+    PANEL_NET_INSPECTOR_SETTINGS& cfg = settings();
 
     // User-defined filters / grouping
     cfg.filter_text = searchText();

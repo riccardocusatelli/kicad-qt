@@ -81,6 +81,12 @@ public:
     /// True if the zones touched by a commit are refilled automatically.
     virtual bool AutoRefillZones() const = 0;
 
+    /// True if the edited content is locked (a released team part): the commit is reverted.
+    virtual bool IsContentReadOnly() const { return false; }
+
+    /// Tell the user a commit was reverted because the content is read only.
+    virtual void ShowReadOnlyRefusal() {}
+
     /// @a aItem has been added to, removed from or changed in the board.
     virtual void ItemAdded( BOARD_ITEM* aItem ) = 0;
     virtual void ItemRemoved( BOARD_ITEM* aItem ) = 0;
@@ -170,6 +176,12 @@ public:
 
     virtual EDA_ITEM* ResolveItem( KIID& aID ) override;
 
+    /**
+     * @return true if the last Push() staged changes of its own, such as teardrops or nets
+     *         propagated by connectivity, beyond the ones its caller made.
+     */
+    bool PushStagedSideEffects() const { return m_pushStagedSideEffects; }
+
     static EDA_ITEM* MakeImage( EDA_ITEM* aItem );
 
 protected:
@@ -186,4 +198,5 @@ private:
     std::unique_ptr<BOARD_COMMIT_LISTENER> m_listener;
     bool                                   m_isBoardEditor;
     bool                                   m_isFootprintEditor;
+    bool                                   m_pushStagedSideEffects = false;
 };

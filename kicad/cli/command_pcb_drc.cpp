@@ -99,6 +99,8 @@ CLI::PCB_DRC_COMMAND::PCB_DRC_COMMAND() : COMMAND( "drc" )
     m_argParser.add_argument( ARG_SAVE_BOARD )
             .help( UTF8STDSTR( _( "Save the board after DRC, must be used with --refill-zones" ) ) )
             .flag();
+
+    addVariantsArg();
 }
 
 
@@ -176,6 +178,9 @@ int CLI::PCB_DRC_COMMAND::doPerform( KIWAY_SERVICES& aKiway )
     drcJob->m_parity = m_argParser.get<bool>( ARG_PARITY );
     drcJob->m_refillZones = m_argParser.get<bool>( ARG_ZONE_FILL );
     drcJob->m_saveBoard = m_argParser.get<bool>( ARG_SAVE_BOARD );
+
+    if( !m_argVariantNames.empty() )
+        drcJob->m_variant = m_argVariantNames.front();
 
     int exitCode = aKiway.ProcessJob( KIWAY_FACES::FACE_PCB, drcJob.get() );
 

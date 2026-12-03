@@ -24,6 +24,7 @@
  */
 
 #include <confirm.h>
+#include <common.h>
 
 #include <cstdio>
 
@@ -35,6 +36,7 @@
 
 #include <wx/defs.h>        // wxID_ codes (kiwx)
 #include <wx/intl.h>
+#include <wx/filename.h>
 #include <core/ki_log.h>
 #include <kiplatform/app.h>
 
@@ -265,6 +267,30 @@ bool IsOK( TOOLKIT_WINDOW_ARG aParent, const wxString& aMessage )
 }
 
 
+bool ConfirmAddedExtensionOverwrite( TOOLKIT_WINDOW_ARG aParent, const wxString& aDialogPath,
+                                     const wxString& aSavePath )
+{
+    if( !AddedExtensionOverwritesFile( aDialogPath, aSavePath ) )
+        return true;
+
+    wxString msg = wxString::Format( _( "The file '%s' already exists. Overwrite it?" ), aSavePath );
+
+    std::unique_ptr<QMessageBox> dlg( newMessageBox( aParent, QMessageBox::Warning, _( "Confirmation" ),
+                                                     msg ) );
+
+    QPushButton* yes = dlg->addButton( ToQString( _( "&Yes" ) ), QMessageBox::AcceptRole );
+    QPushButton* no = dlg->addButton( ToQString( _( "&No" ) ), QMessageBox::RejectRole );
+
+    // Escape answers No
+    dlg->setDefaultButton( no );
+    dlg->setEscapeButton( no );
+
+    dlg->exec();
+
+    return dlg->clickedButton() == yes;
+}
+
+
 int SelectSingleOption( TOOLKIT_WINDOW_ARG aParent, const wxString& aTitle,
                         const wxString& aMessage, const wxArrayString& aOptions )
 {
@@ -299,4 +325,22 @@ bool WarnUserIfOperatingSystemUnsupported()
     dlg->exec();
 
     return true;
+}
+
+
+wxString MakeRelativePathWithPrompt( TOOLKIT_WINDOW_ARG aParent, const wxString& aPath,
+                                     const wxString& aProjectPath )
+{
+    wxString   baseDir = wxFileName::DirName( aProjectPath ).GetPathWithSep();
+    wxFileName targetPath( aPath );
+    wxFileName relPathTest( aPath );
+
+    // Test if making the path relative is possible before asking the user if they want to do it
+    if( relPathTest.MakeRelativeTo( baseDir ) )
+    {
+        if( IsOK( aParent, wxString::Format( _( "Do you want to use a path relative to\n'%s'?" ), baseDir ) ) )
+            targetPath.MakeRelativeTo( baseDir );
+    }
+
+    return targetPath.GetFullPath();
 }

@@ -39,6 +39,7 @@
 #include <pcb_track.h>
 #include <pcbnew_settings.h>
 #include <gal/graphics_abstraction_layer.h>
+#include <math/util.h>
 #include <project.h>
 #include <project/net_settings.h>
 #include <project/project_local_settings.h>
@@ -294,25 +295,18 @@ void APPEARANCE_CONTROLS::setVisibleLayers( const LSET& aLayers )
     else if( BOARD* board = m_frame->GetBoard() )
     {
         const LSET before = board->GetVisibleLayers();
-        const LSET changed = before ^ aLayers;
 
         board->SetVisibleLayers( aLayers );
 
-        // A retained scene tracks layer visibility itself, so only items on changed layers need
-        // repainting. Holes also depend on whether any physical layer is left.
+        // The last physical layer going away changes every hole
         const bool anyPhysicalBefore = ( before & LSET::PhysicalLayersMask() ).any();
         const bool anyPhysicalAfter = ( aLayers & LSET::PhysicalLayersMask() ).any();
-        const bool narrow = view->GetGAL() && view->GetGAL()->HasRetainedScene()
-                            && anyPhysicalBefore == anyPhysicalAfter;
+        const bool narrow = anyPhysicalBefore == anyPhysicalAfter;
 
-        // Note: KIGFX::REPAINT isn't enough for things that go from invisible to visible as
-        // they won't be found in the view layer's itemset for repainting.
-        view->UpdateAllItemsConditionally( KIGFX::ALL,
+        // Visibility leaves view layers and bounding boxes alone, so repaint and skip the R-tree rebuild
+        view->UpdateAllItemsConditionally( KIGFX::REPAINT,
                 [&]( KIGFX::VIEW_ITEM* aItem ) -> bool
                 {
-                    // Items rendered to composite layers (such as LAYER_PAD_TH) must be redrawn
-                    // whether they're optionally flashed or not (as the layer being hidden/shown
-                    // might be the last layer the item is visible on).
                     if( !aItem->IsBOARD_ITEM() )
                         return false;
 
@@ -321,7 +315,7 @@ void APPEARANCE_CONTROLS::setVisibleLayers( const LSET& aLayers )
                     if( item->Type() != PCB_VIA_T && item->Type() != PCB_PAD_T )
                         return false;
 
-                    return !narrow || ( item->GetLayerSet() & changed ).any();
+                    return !narrow || KIGFX::PCB_PAINTER::VisibleLayersChangeDrawing( item, before, aLayers );
                 } );
 
         m_frame->Update3DView( true, m_frame->GetPcbNewSettings()->m_Display.m_Live3DRefresh );

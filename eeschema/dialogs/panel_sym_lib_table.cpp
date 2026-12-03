@@ -783,7 +783,7 @@ void PANEL_SYM_LIB_TABLE::onReset( wxCommandEvent& event )
 
     std::optional<LIBRARY_TABLE*> newTable = Pgm().GetLibraryManager().Table( LIBRARY_TABLE_TYPE::SYMBOL,
                                                                               LIBRARY_TABLE_SCOPE::GLOBAL );
-    KI_ASSERT( newTable );
+    KI_CHECK2( newTable, return );
 
     SYMBOL_LIBRARY_ADAPTER* adapter = PROJECT_SCH::SymbolLibAdapter( &m_parent->Kiway().Prj() );
 
@@ -966,6 +966,7 @@ bool PANEL_SYM_LIB_TABLE::TransferDataFromWindow()
             return false;
 
         m_parent->m_GlobalTableChanged = true;
+        manager.AbortAsyncLoads( LIBRARY_TABLE_TYPE::SYMBOL );
         *globalTable.value() = get_model( 0 )->Table();
 
         globalTable.value()->Save( true ).map_error(
@@ -990,6 +991,7 @@ bool PANEL_SYM_LIB_TABLE::TransferDataFromWindow()
                 return false;
 
             m_parent->m_ProjectTableChanged = true;
+            manager.AbortAsyncLoads( LIBRARY_TABLE_TYPE::SYMBOL );
             *projectTable.value() = get_model( 1 )->Table();
 
             projectTable.value()->Save( true ).map_error(

@@ -347,6 +347,8 @@ void SyncPcbLayersVisibility( KIGFX::VIEW& aView, const BOARD* aBoard, PCB_LAYER
     aView.SetLayerVisible( LAYER_RATSNEST, true );
     aView.SetLayerVisible( LAYER_MARKER_SHADOWS, true );
     aView.SetLayerVisible( LAYER_DRC_HIGHLIGHTED, true );
+    aView.SetLayerVisible( LAYER_ROUTER_PREVIEW_SHADOW, true );
+    aView.SetLayerVisible( LAYER_ROUTER_PREVIEW_COLLISION, true );
 }
 
 

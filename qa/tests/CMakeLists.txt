@@ -24,6 +24,8 @@ if( NOT KICAD_WX_FREE )
     add_subdirectory( diff_merge )
     add_subdirectory( gerbview )
     add_subdirectory( eeschema )
+    add_subdirectory( mdw/git )
+    add_subdirectory( mdw/runtime )
     add_subdirectory( pcbnew )
 endif()
 

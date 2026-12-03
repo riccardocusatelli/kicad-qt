@@ -242,9 +242,21 @@ void SCHEMATIC::SetProject( PROJECT* aPrj )
 }
 
 
+int SCHEMATIC::CheckAnnotateAll( ANNOTATION_ERROR_HANDLER aErrorHandler )
+{
+    SCH_REFERENCE_LIST referenceList;
+    Hierarchy().GetSymbols( referenceList, SYMBOL_FILTER_NON_POWER, true );
+
+    if( referenceList.GetCount() == 0 )
+        return 0;
+
+    return referenceList.CheckAnnotation( aErrorHandler );
+}
+
+
 void SCHEMATIC::CacheExistingAnnotation()
 {
-    KI_ASSERT( m_project );
+    KI_CHECK2( m_project, return );
 
     // Cache all existing annotations in the REFDES_TRACKER
     std::shared_ptr<REFDES_TRACKER> refdesTracker = m_project->GetProjectFile().m_SchematicSettings->m_refDesTracker;
@@ -2579,6 +2591,23 @@ EMBEDDED_FILES* SCHEMATIC::GetEmbeddedFiles()
 const EMBEDDED_FILES* SCHEMATIC::GetEmbeddedFiles() const
 {
     return static_cast<const EMBEDDED_FILES*>( this );
+}
+
+
+const EMBEDDED_FILES::EMBEDDED_FILE* SCHEMATIC::GetEmbeddedDrawingSheet() const
+{
+    const wxString prefix = wxString( FILEEXT::KiCadUriPrefix ) + wxS( "://" );
+    wxString       name;
+
+    if( !Settings().m_SchDrawingSheetFileName.StartsWith( prefix, &name ) )
+        return nullptr;
+
+    const EMBEDDED_FILES::EMBEDDED_FILE* file = GetEmbeddedFiles()->GetEmbeddedFile( name );
+
+    if( !file || file->type != EMBEDDED_FILES::EMBEDDED_FILE::FILE_TYPE::WORKSHEET )
+        return nullptr;
+
+    return file;
 }
 
 

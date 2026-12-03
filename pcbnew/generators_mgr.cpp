@@ -34,7 +34,7 @@ void GENERATORS_MGR::Register( const wxString& aTypeStr, const wxString& aName,
 {
     KI_ASSERT( !aName.empty() );
     KI_ASSERT( !aTypeStr.empty() );
-    KI_ASSERT( aCreateFunc );
+    KI_CHECK2( aCreateFunc, return );
 
     ENTRY ent;
     ent.m_createFunc = aCreateFunc;

@@ -63,7 +63,7 @@ void CONTAINER_3D_BASE::ConvertTo( std::vector<const OBJECT_3D*> &aOutVector ) c
 
         for( const OBJECT_3D* object : m_objects )
         {
-            KI_ASSERT( object );
+            KI_CHECK2( object, continue );
             aOutVector[i++] = object;
         }
     }

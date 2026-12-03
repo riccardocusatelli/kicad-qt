@@ -120,8 +120,8 @@ void EDA_3D_MODEL_VIEWER::Set3DModel( const S3DMODEL& a3DModel )
     KI_LOG_TRACE( m_logTrace, wxT( "EDA_3D_MODEL_VIEWER::Set3DModel with a S3DMODEL" ) );
 
     // Validate a3DModel pointers
-    KI_ASSERT( a3DModel.m_Materials != nullptr );
-    KI_ASSERT( a3DModel.m_Meshes != nullptr );
+    KI_CHECK2( a3DModel.m_Materials != nullptr, return );
+    KI_CHECK2( a3DModel.m_Meshes != nullptr, return );
     KI_ASSERT( a3DModel.m_MaterialsSize > 0 );
     KI_ASSERT( a3DModel.m_MeshesSize > 0 );
 

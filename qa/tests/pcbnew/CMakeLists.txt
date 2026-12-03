@@ -82,6 +82,7 @@ set( QA_PCBNEW_SRCS
     test_footprint_import_reconciler.cpp
     test_import_design_rules.cpp
     test_footprint_library_adapter.cpp
+    test_footprint_lib_table_reload.cpp
     test_footprint_load_save.cpp
     test_footprint_net_tie.cpp
     test_footprint_pad_fixup.cpp
@@ -91,11 +92,13 @@ set( QA_PCBNEW_SRCS
     test_footprint_transform_sync.cpp
     test_ref_suffix_split.cpp
     test_footprint_rescue_layer.cpp
+    test_board_net_settings_listener.cpp
     test_issue24735.cpp
     test_issue24901.cpp
     test_issue24967.cpp
     test_issue25010.cpp
     test_issue25880.cpp
+    test_issue26111.cpp
     test_issue25110_bezier_line_style.cpp
     test_issue25521.cpp
     test_issue25621_via_flashing_contact_layer.cpp
@@ -103,6 +106,7 @@ set( QA_PCBNEW_SRCS
     test_fp_lib_load_save.cpp
     test_io_mgr.cpp
     test_ellipse_roundtrip.cpp
+    test_embedded_model_extractor.cpp
     test_custom_pad_primitive_roundtrip.cpp
     test_custom_property_roundtrip.cpp
     test_active_layer_update.cpp
@@ -129,6 +133,7 @@ set( QA_PCBNEW_SRCS
     test_custom_drc_diff_merge.cpp
     test_lib_table_diff_merge.cpp
     test_applier_helpers.cpp
+    test_fp_digest.cpp
     test_fp_lib_differ.cpp
     test_footprint_item_equality.cpp
     test_pad_setters.cpp
@@ -145,11 +150,13 @@ set( QA_PCBNEW_SRCS
     test_reference_image_load.cpp
     test_complex_padstack_export.cpp
     test_padstack_clone.cpp
+    test_padstack_equality.cpp
     test_gencad_export.cpp
     test_idf_export.cpp
     test_d356_export.cpp
     test_specctra_export.cpp
     test_step_model_color_transfer.cpp
+    test_step_export_embedded_alternates.cpp
     test_board_netlist_updater_fpid_change.cpp
     test_board_netlist_updater_nested_groups.cpp
     test_netlist_group_instances.cpp
@@ -161,6 +168,7 @@ set( QA_PCBNEW_SRCS
     test_pcb_grid_helper.cpp
     test_save_load.cpp
     test_stacked_pin_netlist.cpp
+    test_teardrop_marker_commit.cpp
     test_teardrop_shorts.cpp
     test_teardrop_uuid.cpp
     test_tracks_cleaner.cpp
@@ -200,6 +208,7 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_backdrill_postmachining.cpp
     drc/test_drc_courtyard_invalid.cpp
     drc/test_drc_courtyard_overlap.cpp
+    drc/test_drc_courtyard_via_layers.cpp
     drc/test_drc_error_limit.cpp
     drc/test_footprint_courtyard_chaining.cpp
     drc/test_footprint_courtyard_index.cpp
@@ -453,6 +462,7 @@ endif()
 
 # Keep build-system dependencies from the original single-entry registration
 add_dependencies( qa_all_tests qa_pcbnew )
+kicad_qa_fail_fast( qa_pcbnew )
 
 if( NOT KICAD_BUILD_QA_TESTS )
     set_target_properties( qa_pcbnew PROPERTIES EXCLUDE_FROM_ALL TRUE )

@@ -214,7 +214,7 @@ void SCH_EDIT_FRAME::SaveCopyInUndoList( const PICKED_ITEMS_LIST& aItemsList, UN
             if( commandToUndo->GetPickedItemLink( ii ) == nullptr )
                 commandToUndo->SetPickedItemLink( sch_item->Duplicate( IGNORE_PARENT_GROUP, nullptr, true ), ii );
 
-            KI_ASSERT( commandToUndo->GetPickedItemLink( ii ) );
+            KI_CHECK2( commandToUndo->GetPickedItemLink( ii ), continue );
             break;
 
         case UNDO_REDO::NEWITEM:

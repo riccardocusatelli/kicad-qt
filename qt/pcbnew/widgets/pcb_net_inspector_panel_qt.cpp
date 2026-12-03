@@ -27,6 +27,7 @@
 #include <widgets/pcb_net_inspector_panel.h>
 #include <widgets/pcb_net_inspector_panel_data_model.h>
 
+#include <QTimer>
 #include <QAction>
 #include <QCursor>
 #include <QFileDialog>
@@ -211,6 +212,15 @@ PCB_NET_INSPECTOR_PANEL::PCB_NET_INSPECTOR_PANEL( QWidget* parent, PCB_EDIT_FRAM
                 onUnitsChanged();
             } );
 
+    m_frame->AddBoardChangeListener( this,
+                                     [this]( BOARD_CHANGE aChange )
+                                     {
+                                         if( aChange == BOARD_CHANGE::CHANGING )
+                                             onFrameBoardChanging();
+                                         else
+                                             onFrameBoardChanged();
+                                     } );
+
     // Connect to the view events
     QObject::connect( m_netsList, &QTreeView::expanded, this, [this]() { OnExpandCollapseRow(); } );
     QObject::connect( m_netsList, &QTreeView::collapsed, this, [this]() { OnExpandCollapseRow(); } );
@@ -235,6 +245,8 @@ PCB_NET_INSPECTOR_PANEL::~PCB_NET_INSPECTOR_PANEL()
 
     if( m_unitsListener >= 0 )
         m_frame->RemoveUnitsChangedListener( m_unitsListener );
+
+    m_frame->RemoveBoardChangeListener( this );
 
     if( m_board )
         m_board->RemoveListener( this );
@@ -420,14 +432,13 @@ void PCB_NET_INSPECTOR_PANEL::buildNetsList( const bool rebuildColumns )
 
     m_dataModel->SetIsTimeDomain( m_showTimeDomainDetails );
 
-    PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    PANEL_NET_INSPECTOR_SETTINGS* cfg = &localSettings.m_NetInspectorPanel;
+    PANEL_NET_INSPECTOR_SETTINGS* cfg = &settings();
 
     // Refresh all filtering / grouping settings
     readFilterSettings( cfg );
 
     // Attempt to keep any expanded groups open
-    if( m_boardLoaded && !m_boardLoading )
+    if( !m_boardLoading )
     {
         cfg->expanded_rows.clear();
 
@@ -629,8 +640,7 @@ void PCB_NET_INSPECTOR_PANEL::OnHeaderContextMenu( const QPoint& aPos )
 
 void PCB_NET_INSPECTOR_PANEL::OnConfigButton()
 {
-    PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    auto&                   cfg = localSettings.m_NetInspectorPanel;
+    PANEL_NET_INSPECTOR_SETTINGS& cfg = settings();
 
     std::vector<const LIST_ITEM*> selection = selectedItems();
     const LIST_ITEM*              selItem = selection.size() == 1 ? selection.front() : nullptr;
@@ -798,6 +808,13 @@ void PCB_NET_INSPECTOR_PANEL::setSearchText( const wxString& aText )
 {
     QSignalBlocker blocker( m_searchCtrl );
     m_searchCtrl->setText( ToQString( aText ) );
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::runLater( std::function<void()> aFunction )
+{
+    // Queued on the panel, so it is dropped if the panel is deleted first
+    QTimer::singleShot( 0, this, std::move( aFunction ) );
 }
 
 

@@ -264,8 +264,8 @@ SFVEC3F BBOX_3D::Offset( const SFVEC3F& p ) const
 // https://github.com/mmp/pbrt-v2/blob/master/src/accelerators/bvh.cpp#L126
 bool BBOX_3D::Intersect( const RAY& aRay, float* aOutHitt0, float* aOutHitt1 ) const
 {
-    KI_ASSERT( aOutHitt0 );
-    KI_ASSERT( aOutHitt1 );
+    KI_CHECK( aOutHitt0, false );
+    KI_CHECK( aOutHitt1, false );
 
     const SFVEC3F bounds[2] = {m_min, m_max};
 

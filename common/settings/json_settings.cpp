@@ -387,9 +387,16 @@ bool JSON_SETTINGS::parseAndMigrate( const std::function<bool( nlohmann::json& )
                         filever, m_schemaVersion );
 
             if( Migrate() )
+            {
                 aMigrated = true;
+
+                // A save must not bring back keys the migration renamed or removed
+                m_internals->m_original = doc;
+            }
             else
+            {
                 KI_LOG_TRACE( traceSettings, wxT( "%s: migration failed!" ), GetFullFilename() );
+            }
         }
         else if( filever > m_schemaVersion )
         {
@@ -625,6 +632,19 @@ bool JSON_SETTINGS::flushToStore()
 const nlohmann::json& JSON_SETTINGS::originalJson() const
 {
     return m_internals->m_original;
+}
+
+
+void JSON_SETTINGS::eraseKey( const std::string& aPath )
+{
+    const nlohmann::json::json_pointer key = JSON_SETTINGS_INTERNALS::PointerFromString( aPath );
+
+    // A save merges memory over the file as loaded, so the key has to leave both
+    for( nlohmann::json* json : { static_cast<nlohmann::json*>( m_internals.get() ), &m_internals->m_original } )
+    {
+        if( json->contains( key ) )
+            json->at( key.parent_pointer() ).erase( key.back() );
+    }
 }
 
 

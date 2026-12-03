@@ -76,6 +76,20 @@ public:
         return frame && frame->GetPcbNewSettings()->m_AutoRefillZones;
     }
 
+    bool IsContentReadOnly() const override
+    {
+        PCB_BASE_FRAME* frame = this->frame();
+        return frame && frame->IsContentReadOnly();
+    }
+
+    void ShowReadOnlyRefusal() override
+    {
+        wxBell();
+
+        if( PCB_BASE_FRAME* frame = this->frame() )
+            frame->ShowReadOnlyRefusal();
+    }
+
     void ItemAdded( BOARD_ITEM* aItem ) override
     {
         if( KIGFX::VIEW* view = m_toolMgr->GetView() )
@@ -171,7 +185,7 @@ public:
         if( PCBNEW_SETTINGS* cfg = GetAppSettings<PCBNEW_SETTINGS>( "pcbnew" ) )
         {
             if( cfg->m_Display.m_TrackClearance == SHOW_WITH_VIA_ALWAYS
-                    || cfg->m_Display.m_PadClearance )
+                    || cfg->m_ViewersDisplay.m_PadClearance )
             {
                 view->UpdateCollidingItems( aAreas, { PCB_TRACE_T, PCB_ARC_T, PCB_VIA_T, PCB_PAD_T } );
             }

@@ -169,7 +169,7 @@ static bool sortByCentroidZ( const OBJECT_2D* a, const OBJECT_2D* b )
 
 void BVH_CONTAINER_2D::recursiveBuild_MIDDLE_SPLIT( BVH_CONTAINER_NODE_2D* aNodeParent )
 {
-    KI_ASSERT( aNodeParent != nullptr );
+    KI_CHECK2( aNodeParent != nullptr, return );
     KI_ASSERT( aNodeParent->m_BBox.IsInitialized() == true );
     KI_ASSERT( aNodeParent->m_LeafList.size() > 0 );
 
@@ -240,7 +240,7 @@ void BVH_CONTAINER_2D::recursiveBuild_MIDDLE_SPLIT( BVH_CONTAINER_NODE_2D* aNode
         aNodeParent->m_Children[1] = nullptr;
     }
 
-    KI_ASSERT( aNodeParent != nullptr );
+    KI_CHECK2( aNodeParent != nullptr, return );
     KI_ASSERT( aNodeParent->m_BBox.IsInitialized() == true );
 }
 
@@ -259,7 +259,7 @@ bool BVH_CONTAINER_2D::IntersectAny( const RAYSEG2D& aSegRay ) const
 bool BVH_CONTAINER_2D::recursiveIntersectAny( const BVH_CONTAINER_NODE_2D* aNode,
                                               const RAYSEG2D& aSegRay ) const
 {
-    KI_ASSERT( aNode != nullptr );
+    KI_CHECK( aNode != nullptr, false );
 
     if( aNode->m_BBox.Inside( aSegRay.m_Start ) || aNode->m_BBox.Inside( aSegRay.m_End ) ||
         aNode->m_BBox.Intersect( aSegRay ) )
@@ -280,8 +280,8 @@ bool BVH_CONTAINER_2D::recursiveIntersectAny( const BVH_CONTAINER_NODE_2D* aNode
         }
         else
         {
-            KI_ASSERT( aNode->m_Children[0] != nullptr );
-            KI_ASSERT( aNode->m_Children[1] != nullptr );
+            KI_CHECK( aNode->m_Children[0] != nullptr, false );
+            KI_CHECK( aNode->m_Children[1] != nullptr, false );
 
             // Node
             if( recursiveIntersectAny( aNode->m_Children[0], aSegRay ) )
@@ -313,7 +313,7 @@ void BVH_CONTAINER_2D::recursiveGetListObjectsIntersects( const BVH_CONTAINER_NO
                                                           const BBOX_2D& aBBox,
                                                           CONST_LIST_OBJECT2D& aOutList ) const
 {
-    KI_ASSERT( aNode != nullptr );
+    KI_CHECK2( aNode != nullptr, return );
     KI_ASSERT( aBBox.IsInitialized() == true );
 
     if( aNode->m_BBox.Intersects( aBBox ) )
@@ -336,8 +336,8 @@ void BVH_CONTAINER_2D::recursiveGetListObjectsIntersects( const BVH_CONTAINER_NO
         }
         else
         {
-            KI_ASSERT( aNode->m_Children[0] != nullptr );
-            KI_ASSERT( aNode->m_Children[1] != nullptr );
+            KI_CHECK2( aNode->m_Children[0] != nullptr, return );
+            KI_CHECK2( aNode->m_Children[1] != nullptr, return );
 
             // Node
             recursiveGetListObjectsIntersects( aNode->m_Children[0], aBBox, aOutList );

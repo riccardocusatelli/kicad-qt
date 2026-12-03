@@ -834,7 +834,7 @@ void PANEL_FP_LIB_TABLE::onReset( wxCommandEvent& event )
 
     std::optional<LIBRARY_TABLE*> newTable = Pgm().GetLibraryManager().Table( LIBRARY_TABLE_TYPE::FOOTPRINT,
                                                                               LIBRARY_TABLE_SCOPE::GLOBAL );
-    KI_ASSERT( newTable );
+    KI_CHECK2( newTable, return );
 
     FOOTPRINT_LIBRARY_ADAPTER* adapter = PROJECT_PCB::FootprintLibAdapter( m_project );
 
@@ -898,6 +898,7 @@ bool PANEL_FP_LIB_TABLE::TransferDataFromWindow()
             return false;
 
         m_parent->m_GlobalTableChanged = true;
+        manager.AbortAsyncLoads( LIBRARY_TABLE_TYPE::FOOTPRINT );
         *globalTable.value() = get_model( 0 )->Table();
 
         globalTable.value()->Save( true ).map_error(
@@ -922,6 +923,7 @@ bool PANEL_FP_LIB_TABLE::TransferDataFromWindow()
                 return false;
 
             m_parent->m_ProjectTableChanged = true;
+            manager.AbortAsyncLoads( LIBRARY_TABLE_TYPE::FOOTPRINT );
             *projectTable.value() = get_model( 1 )->Table();
 
             projectTable.value()->Save( true ).map_error(
@@ -1039,12 +1041,18 @@ void InvokePcbLibTableEditor( KIWAY* aKiway, wxWindow* aCaller )
         Pgm().GetLibraryManager().ProjectChanged();
     }
 
+    ReloadFootprintLibraries( aKiway );
+}
+
+
+void ReloadFootprintLibraries( KIWAY* aKiway )
+{
     // Trigger a reload in case any libraries have been added or removed
     if( KIFACE *face = aKiway->KiFACE( KIWAY_FACES::FACE_PCB ) )
         face->PreloadLibraries( aKiway );
 
+    // CvPcb blocks until every library loads, so it waits for the preload's own reload mail
     std::string payload = "";
     aKiway->ExpressMail( FRAME_FOOTPRINT_EDITOR, MAIL_RELOAD_LIB, payload );
     aKiway->ExpressMail( FRAME_FOOTPRINT_VIEWER, MAIL_RELOAD_LIB, payload );
-    aKiway->ExpressMail( FRAME_CVPCB, MAIL_RELOAD_LIB, payload );
 }

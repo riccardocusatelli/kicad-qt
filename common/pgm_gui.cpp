@@ -50,7 +50,6 @@ PGM_GUI::PGM_GUI() :
         m_glContextManager( nullptr ),
         m_splash( nullptr )
 {
-    m_libraryPreloadInProgress.store( false );
     m_libraryPreloadAbort.store( false );
 }
 
@@ -67,7 +66,7 @@ void PGM_GUI::Destroy()
     // The preload reads the design block libraries, so it has to stop before they go
     if( m_libraryPreloadReturn.valid() )
     {
-        if( m_libraryPreloadInProgress.load() )
+        if( m_libraryPreloadGate.IsRunning() )
             m_libraryPreloadAbort.store( true );
 
         m_libraryPreloadReturn.wait();
@@ -165,7 +164,8 @@ const wxString& PGM_GUI::GetTextEditor( bool aCanShowFileChooser )
 
 void PGM_GUI::PreloadDesignBlockLibraries( KIWAY* aKiway )
 {
-    if( m_libraryPreloadInProgress.load() )
+    // A request while a preload runs makes it load again, so rows added since it started still load
+    if( !m_libraryPreloadGate.Enter() )
         return;
 
     m_libraryPreloadBackgroundJob =
@@ -177,10 +177,14 @@ void PGM_GUI::PreloadDesignBlockLibraries( KIWAY* aKiway )
             // A task that starts after its cancel must not reach the project that is going away
             if( m_libraryPreloadAbort.load() )
             {
-                m_libraryPreloadAbort.store( false );
-                GetBackgroundJobMonitor().Remove( m_libraryPreloadBackgroundJob );
-                m_libraryPreloadBackgroundJob.reset();
-                m_libraryPreloadInProgress.store( false );
+                m_libraryPreloadGate.Again( true,
+                        [this]()
+                        {
+                            m_libraryPreloadAbort.store( false );
+                            GetBackgroundJobMonitor().Remove( m_libraryPreloadBackgroundJob );
+                            m_libraryPreloadBackgroundJob.reset();
+                        } );
+
                 return;
             }
 
@@ -188,21 +192,27 @@ void PGM_GUI::PreloadDesignBlockLibraries( KIWAY* aKiway )
                     m_libraryPreloadBackgroundJob->m_reporter;
 
             DESIGN_BLOCK_LIBRARY_ADAPTER* adapter = aKiway->Prj().DesignBlockLibs();
+            bool                          aborted = false;
 
-            reporter->Report( _( "Loading Design Block Libraries" ) );
-            adapter->RunPreload( *reporter, m_libraryPreloadAbort );
+            auto finish =
+                    [&]()
+                    {
+                        GetBackgroundJobMonitor().Remove( m_libraryPreloadBackgroundJob );
+                        m_libraryPreloadBackgroundJob.reset();
 
-            GetBackgroundJobMonitor().Remove( m_libraryPreloadBackgroundJob );
-            m_libraryPreloadBackgroundJob.reset();
-            m_libraryPreloadInProgress.store( false );
+                        std::string payload = "";
+                        aKiway->ExpressMail( FRAME_SCH, MAIL_RELOAD_LIB, payload, nullptr, true );
+                        aKiway->ExpressMail( FRAME_PCB_EDITOR, MAIL_RELOAD_LIB, payload, nullptr, true );
+                    };
 
-            std::string payload = "";
-            aKiway->ExpressMail( FRAME_SCH, MAIL_RELOAD_LIB, payload, nullptr, true );
-            aKiway->ExpressMail( FRAME_PCB_EDITOR, MAIL_RELOAD_LIB, payload, nullptr, true );
+            do
+            {
+                reporter->Report( _( "Loading Design Block Libraries" ) );
+                aborted = !adapter->RunPreload( *reporter, m_libraryPreloadAbort );
+            } while( m_libraryPreloadGate.Again( aborted, finish ) );
         };
 
     // The preload waits on loads it queues on the pool, so it must not hold a pool thread itself
-    m_libraryPreloadInProgress.store( true );
     m_libraryPreloadReturn = std::async( std::launch::async, preload );
 }
 

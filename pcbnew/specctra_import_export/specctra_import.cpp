@@ -287,7 +287,7 @@ PCB_VIA* SPECCTRA_DB::makeVIA( WIRE_VIA* aVia, PADSTACK* aPadstack, const POINT&
         via->SetLayerPair( m_pcbLayer2kicad[ topLayerNdx ], m_pcbLayer2kicad[ botLayerNdx ] );
     }
 
-    KI_ASSERT( via );
+    KI_CHECK( via, nullptr );
 
     via->SetNetCode( aNetCode );
 
@@ -360,7 +360,7 @@ void SPECCTRA_DB::FromSESSION( BOARD* aBoard, COMMIT& aCommit )
                     continue;
 
                 UNIT_RES* resolution = place.GetUnits();
-                KI_ASSERT( resolution );
+                KI_CHECK2( resolution, continue );
 
                 aCommit.Modify( footprint );
 

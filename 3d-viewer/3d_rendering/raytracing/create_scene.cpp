@@ -2457,13 +2457,13 @@ void RENDER_3D_RAYTRACE_BASE::addModels( CONTAINER_3D& aDstContainer, const S3DM
                                          bool aSkipMaterialInformation, BOARD_ITEM* aBoardItem )
 {
     // Validate a3DModel pointers
-    KI_ASSERT( a3DModel != nullptr );
+    KI_CHECK2( a3DModel != nullptr, return );
 
     if( a3DModel == nullptr )
         return;
 
-    KI_ASSERT( a3DModel->m_Materials != nullptr );
-    KI_ASSERT( a3DModel->m_Meshes != nullptr );
+    KI_CHECK2( a3DModel->m_Materials != nullptr, return );
+    KI_CHECK2( a3DModel->m_Meshes != nullptr, return );
     KI_ASSERT( a3DModel->m_MaterialsSize > 0 );
     KI_ASSERT( a3DModel->m_MeshesSize > 0 );
 
@@ -2490,9 +2490,9 @@ void RENDER_3D_RAYTRACE_BASE::addModels( CONTAINER_3D& aDstContainer, const S3DM
             const SMESH& mesh = a3DModel->m_Meshes[mesh_i];
 
             // Validate the mesh pointers
-            KI_ASSERT( mesh.m_Positions != nullptr );
-            KI_ASSERT( mesh.m_FaceIdx != nullptr );
-            KI_ASSERT( mesh.m_Normals != nullptr );
+            KI_CHECK2( mesh.m_Positions != nullptr, continue );
+            KI_CHECK2( mesh.m_FaceIdx != nullptr, continue );
+            KI_CHECK2( mesh.m_Normals != nullptr, continue );
             KI_ASSERT( mesh.m_FaceIdxSize > 0 );
             KI_ASSERT( ( mesh.m_FaceIdxSize % 3 ) == 0 );
 

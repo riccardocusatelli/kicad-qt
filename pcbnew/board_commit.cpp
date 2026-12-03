@@ -214,11 +214,28 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
     std::vector<ZONE*>*      staleZones = nullptr;
     std::vector<BOX2I>       staleRuleAreas;
 
+    m_pushStagedSideEffects = false;
+
     if( Empty() )
         return;
 
-    bool containsDrillMap = false;
-    bool containsGeneratedTable = false;
+    // Dialogs and the properties panel edit past the tools' checks, so a locked part is put back here. A tool
+    // still holds what it added, so a commit adding anything goes through and the save refuses it instead
+    if( listener && listener->IsContentReadOnly()
+        && std::none_of( m_entries.begin(), m_entries.end(),
+                         []( const COMMIT_LINE& aEntry )
+                         {
+                             return ( aEntry.m_type & CHT_TYPE ) == CHT_ADD;
+                         } ) )
+    {
+        Revert();
+        listener->ShowReadOnlyRefusal();
+        return;
+    }
+
+    const size_t callerEntryCount = m_entries.size();
+    bool         containsDrillMap = false;
+    bool         containsGeneratedTable = false;
 
     for( const COMMIT_LINE& entry : m_entries )
     {
@@ -259,6 +276,21 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
             zone->CacheBoundingBox();
     }
 
+    bool updateTeardrops = false;
+
+    if( m_isBoardEditor && !( aCommitFlags & SKIP_TEARDROPS ) )
+    {
+        std::vector<BOARD_ITEM*> pendingItems;
+
+        for( const COMMIT_LINE& entry : m_entries )
+        {
+            if( entry.m_item && entry.m_item->IsBOARD_ITEM() )
+                pendingItems.push_back( static_cast<BOARD_ITEM*>( entry.m_item ) );
+        }
+
+        updateTeardrops = teardropMgr.InUse( pendingItems );
+    }
+
     for( COMMIT_LINE& entry : m_entries )
     {
         if( !entry.m_item || !entry.m_item->IsBOARD_ITEM() )
@@ -288,7 +320,7 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
                 updateBoardBoundingBox = true;
             }
 
-            if( !( aCommitFlags & SKIP_TEARDROPS ) )
+            if( updateTeardrops )
             {
                 // Teardrops are fitted to the copper around them, so any changed copper item
                 // can invalidate one, not only what a teardrop connects to.
@@ -301,6 +333,15 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
                                 || aItem->Type() == PCB_FOOTPRINT_T
                                 || aItem->Type() == PCB_GROUP_T
                                 || aItem->Type() == PCB_GENERATOR_T )
+                            {
+                                return;
+                            }
+
+                            // These sit on copper layers but carry no copper, and a DRC marker
+                            // would otherwise retire and rebuild the teardrops it lands near
+                            if( aItem->Type() == PCB_MARKER_T
+                                || aItem->Type() == PCB_REFERENCE_IMAGE_T
+                                || aItem->Type() == PCB_POINT_T )
                             {
                                 return;
                             }
@@ -403,6 +444,10 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
                 {
                     if( FOOTPRINT* parentFP = board->GetFirstFootprint() )
                         parentFP->Add( boardItem );
+                }
+                else if( FOOTPRINT* parentFP = boardItem->GetParentFootprint() )
+                {
+                    parentFP->Add( boardItem );
                 }
                 else
                 {
@@ -676,10 +721,13 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
 
         if( !staleTeardropPadsAndVias.empty() || !staleTeardropTracks.empty() )
         {
+            size_t entriesBeforeTeardrops = m_entries.size();
+
             teardropMgr.UpdateTeardrops( *this, &staleTeardropPadsAndVias, &staleTeardropTracks );
 
             // UpdateTeardrops() can modify the ratsnest data. So rebuild this ratsnest data
-            connectivity->RecalculateRatsnest( this );
+            if( m_entries.size() != entriesBeforeTeardrops )
+                connectivity->RecalculateRatsnest( this );
         }
 
         // Log undo items for any connectivity or teardrop changes
@@ -696,6 +744,10 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
                 boardItemCopy = static_cast<BOARD_ITEM*>( entry.m_copy );
 
             KI_CHECK2( boardItem, continue );
+
+            // Listeners such as the net inspector must see a net the ratsnest update changed
+            if( ( entry.m_type & CHT_TYPE ) == CHT_MODIFY )
+                itemsChanged.push_back( boardItem );
 
             if( !( aCommitFlags & SKIP_UNDO ) )
             {
@@ -733,6 +785,7 @@ void BOARD_COMMIT::Push( const wxString& aMessage, int aCommitFlags )
     if( containsDrillMap && listener )
         listener->DrillSymbolsChanged();
 
+    m_pushStagedSideEffects = m_entries.size() != callerEntryCount;
     clear();
 }
 

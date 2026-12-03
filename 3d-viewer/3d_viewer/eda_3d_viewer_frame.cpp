@@ -36,6 +36,7 @@
 #include <board.h>
 #include <advanced_config.h>
 #include <bitmaps.h>
+#include <confirm.h>
 #include <board_design_settings.h>
 #include <dpi_scaling_common.h>
 #include <pgm_base.h>

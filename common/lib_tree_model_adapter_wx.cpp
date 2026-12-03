@@ -341,8 +341,13 @@ wxDataViewColumn* LIB_TREE_MODEL_ADAPTER::doAddColumn( const wxString& aHeader, 
 
     int index = (int) m_columns.size();
 
-    wxDataViewColumn* col = new wxDataViewColumn( translatedHeader, new LIB_TREE_RENDERER(), index,
-                                                  m_colWidths[aHeader], wxALIGN_NOT,
+    LIB_TREE_RENDERER* renderer = new LIB_TREE_RENDERER();
+
+    // A clipped state reads by its start, as "Pending R..."
+    if( aHeader == _HKI( "Lifecycle" ) )
+        renderer->EnableEllipsize( wxELLIPSIZE_END );
+
+    wxDataViewColumn* col = new wxDataViewColumn( translatedHeader, renderer, index, m_colWidths[aHeader], wxALIGN_NOT,
                                                   wxDATAVIEW_CELL_INERT | (int) wxDATAVIEW_COL_RESIZABLE );
     m_widget->AppendColumn( col );
 
@@ -428,12 +433,12 @@ void LIB_TREE_MODEL_ADAPTER::FinishTreeInitialization()
 
     for( ; idx < m_columns.size() - 1; idx++ )
     {
-        KI_ASSERT( m_colIdxMap.count( idx ) );
+        KI_CHECK2( m_colIdxMap.count( idx ), continue );
 
         col    = m_columns[idx];
         header = m_colIdxMap[idx];
 
-        KI_ASSERT( m_colWidths.count( header ) );
+        KI_CHECK2( m_colWidths.count( header ), continue );
 
         col->SetWidth( m_colWidths[header] );
         totalWidth += col->GetWidth();
@@ -453,7 +458,7 @@ void LIB_TREE_MODEL_ADAPTER::RefreshTree()
     // user's scroll position (which re-attaching or deleting/re-inserting columns does).
     static int walk = 1;
 
-    KI_ASSERT( !m_columns.empty() );
+    KI_CHECK( !m_columns.empty(), /* void */ );
 
     // Only use the widths read back if they are non-zero.
     // GTK returns the displayed width of the column, which is not calculated immediately
@@ -483,7 +488,7 @@ void LIB_TREE_MODEL_ADAPTER::RefreshTree()
         if( colPtr == m_columns[0] || colPtr == nullptr )
             continue;
 
-        KI_ASSERT( m_colWidths.count( colName ) );
+        KI_CHECK2( m_colWidths.count( colName ), continue );
 
         if( colName == first->first )
             m_redrawNudge[colName] = walk;
@@ -562,6 +567,12 @@ bool LIB_TREE_MODEL_ADAPTER::GetAttr( const wxDataViewItem& aItem, unsigned int 
     LIB_TREE_NODE* node = ToNode( aItem );
     KI_CHECK( node, false );
 
+    if( node->m_Unavailable )
+    {
+        aAttr.SetColour( wxSystemSettings::GetColour( wxSYS_COLOUR_GRAYTEXT ) );
+        return true;
+    }
+
     if( node->m_Type == LIB_TREE_NODE::TYPE::ITEM )
     {
         if( !node->m_IsRoot && aCol == 0 )
@@ -585,4 +596,160 @@ void LIB_TREE_MODEL_ADAPTER::expandAncestors( const LIB_TREE_NODE* aNode )
 void LIB_TREE_MODEL_ADAPTER::ensureVisible( const LIB_TREE_NODE* aNode )
 {
     EnsureVisibleIfEnabled( m_widget, ToItem( aNode ) );
+}
+
+
+void LIB_TREE_MODEL_ADAPTER::RefillGroup( LIB_TREE_NODE_LIBRARY&                               aGroup,
+                                          const std::function<void( LIB_TREE_NODE_LIBRARY& )>& aFill )
+{
+    KI_CHECK( aGroup.m_IsExternalResultsGroup, /* void */ );
+
+    // The selection may be a row about to be deleted; see UpdateSearchString
+    m_widget->UnselectAll();
+
+    ResetTreeView reset( *this );
+
+    aGroup.m_Children.clear();
+    aFill( aGroup );
+    aGroup.AssignIntrinsicRanks( m_shownColumns );
+    aGroup.UpdateScore( {}, m_filter );
+    aGroup.SortNodes( m_sort_mode == BEST_MATCH );
+}
+
+void LIB_TREE_MODEL_ADAPTER::FitOfferedColumn()
+{
+    // Only a tree on screen has the width its pane gives it
+    if( !m_widget || !m_widget->IsShownOnScreen() )
+        return;
+
+    if( m_fitOffered )
+    {
+        const auto [header, after] = *std::exchange( m_fitOffered, std::nullopt );
+        m_autoFit = AUTO_FIT{ header, after, 0, 0, mayNarrow( header, after ) };
+        m_cellsChanged = false;
+    }
+    else if( !m_autoFit || !std::exchange( m_cellsChanged, false ) )
+    {
+        return;
+    }
+
+    auto before = m_colNameMap.find( m_autoFit->after );
+    auto offered = m_colNameMap.find( m_autoFit->header );
+
+    if( before == m_colNameMap.end() || offered == m_colNameMap.end() || !before->second || !offered->second )
+    {
+        m_autoFit.reset();
+        return;
+    }
+
+    wxDataViewColumn* beforeCol = before->second;
+    wxDataViewColumn* offeredCol = offered->second;
+
+    auto shownWidth = [&]( const wxString& aHeader, const wxDataViewColumn* aColumn )
+    {
+        return KIPLATFORM::UI::GetColumnWidth( aColumn ) - redrawNudge( aHeader );
+    };
+
+    if( m_autoFit->width != 0
+        && ( shownWidth( m_autoFit->header, offeredCol ) != m_autoFit->width
+             || shownWidth( m_autoFit->after, beforeCol ) != m_autoFit->afterWidth ) )
+    {
+        // The fit follows states as they land until the user sizes either column
+        m_autoFit.reset();
+        return;
+    }
+
+    // Recently Used and Already Placed can bring in a scrollbar after the fit, which must not clip the column
+    const int           scrollbar = wxSystemSettings::GetMetric( wxSYS_VSCROLL_X, m_widget );
+    const int           shownAfter = shownWidth( m_autoFit->after, beforeCol );
+    const FITTED_WIDTHS fitted = FitWidths( m_widget->GetClientSize().x, scrollbar, widestCell( m_autoFit->header ),
+                                            offeredCol->GetMinWidth(), shownAfter, beforeCol->GetMinWidth(),
+                                            m_autoFit->narrowAfter );
+
+    m_colWidths[m_autoFit->header] = fitted.offered;
+    m_cfg.auto_widths[m_autoFit->header] = fitted.offered;
+    offeredCol->SetWidth( fitted.offered + redrawNudge( m_autoFit->header ) );
+
+    if( m_autoFit->narrowAfter )
+    {
+        if( fitted.after != shownAfter )
+        {
+            m_colWidths[m_autoFit->after] = fitted.after;
+            beforeCol->SetWidth( fitted.after + redrawNudge( m_autoFit->after ) );
+        }
+
+        // Once saved, a default width the fit left alone would otherwise read as the user's
+        m_cfg.auto_widths[m_autoFit->after] = fitted.after;
+    }
+
+    m_autoFit->width = fitted.offered;
+    m_autoFit->afterWidth = fitted.after;
+}
+
+int LIB_TREE_MODEL_ADAPTER::cellWidth( const wxString& aText ) const
+{
+    // Errs wide of any platform's cell padding, so an ellipsized state always gets its tooltip
+    return KIUI::GetTextSize( aText, m_widget ).x + m_widget->FromDIP( 16 );
+}
+
+int LIB_TREE_MODEL_ADAPTER::widestCell( const wxString& aHeader ) const
+{
+    // Cells repeat a handful of states, so each distinct text is measured once
+    std::set<wxString> texts;
+
+    for( const std::unique_ptr<LIB_TREE_NODE>& lib : m_tree.m_Children )
+    {
+        for( const std::unique_ptr<LIB_TREE_NODE>& node : lib->m_Children )
+            texts.insert( fieldText( *node, aHeader ) );
+    }
+
+    int widest = 0;
+
+    for( const wxString& text : texts )
+    {
+        if( !text.IsEmpty() )
+            widest = std::max( widest, cellWidth( cellText( text ) ) );
+    }
+
+    return widest;
+}
+
+void LIB_TREE_MODEL_ADAPTER::FollowLifecycle()
+{
+    if( m_lifecycleListener || !libraryType() || !MDW_LIBRARY_SOURCES::TeamLibrariesEnabled() )
+        return;
+
+    m_lifecycleListener = MDW_MEMBER_INDEX::Get().Listen(
+            [this]( const MDW_MEMBER_CHANGES& aChanges )
+            {
+                RefreshLifecycle( aChanges );
+
+                if( m_widget )
+                {
+                    createMissingColumns();
+                    m_widget->Refresh();
+                }
+            } );
+}
+
+wxString LIB_TREE_MODEL_ADAPTER::ClippedLifecycle( const wxDataViewItem& aItem, const wxDataViewColumn* aColumn ) const
+{
+    const wxString       lifecycle = _HKI( "Lifecycle" );
+    const LIB_TREE_NODE* node = aItem.IsOk() ? ToNode( aItem ) : nullptr;
+    auto                 column = m_colNameMap.find( lifecycle );
+
+    if( !node || !m_widget || column == m_colNameMap.end() || !aColumn || column->second != aColumn )
+        return wxEmptyString;
+
+    auto field = node->m_Fields.find( lifecycle );
+
+    if( field == node->m_Fields.end() || field->second.IsEmpty() )
+        return wxEmptyString;
+
+    wxString state = cellText( field->second );
+
+    if( cellWidth( state ) <= aColumn->GetWidth() )
+        return wxEmptyString;
+
+    return state;
 }

@@ -124,14 +124,13 @@ int BOARD_EDITOR_CONTROL::GenD356File( const TOOL_EVENT& aEvent )
 
 int BOARD_EDITOR_CONTROL::ExportHyperlynx( const TOOL_EVENT& aEvent )
 {
-    wxString    wildcard =  wxT( "*.hyp" );
     BOARD*      board = m_frame->GetBoard();
     wxFileName  fn = board->GetFileName();
 
-    fn.SetExt( wxT("hyp") );
+    fn.SetExt( FILEEXT::HyperlynxFileExtension );
 
     wxFileDialog dlg( m_frame, _( "Export Hyperlynx Layout" ), fn.GetPath(), fn.GetFullName(),
-                      wildcard, wxFD_SAVE | wxFD_OVERWRITE_PROMPT );
+                      FILEEXT::HyperlynxFileWildcard(), wxFD_SAVE | wxFD_OVERWRITE_PROMPT );
 
     KIPLATFORM::UI::AllowNetworkFileSystems( &dlg );
 
@@ -141,11 +140,15 @@ int BOARD_EDITOR_CONTROL::ExportHyperlynx( const TOOL_EVENT& aEvent )
     fn = dlg.GetPath();
 
     // always enforce filename extension, user may not have entered it.
-    fn.SetExt( wxT( "hyp" ) );
+    fn.SetExt( FILEEXT::HyperlynxFileExtension );
+
+    if( !ConfirmAddedExtensionOverwrite( m_frame, dlg.GetPath(), fn.GetFullPath() ) )
+        return 0;
 
     ExportBoardToHyperlynxFile( board, fn.GetFullPath() );
 
     return 0;
+}
 }
 
 

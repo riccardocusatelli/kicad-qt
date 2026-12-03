@@ -340,7 +340,7 @@ std::list<ACTION_TOOLBAR_CONTROL*> ACTION_TOOLBAR::GetCustomControlList( FRAME_T
 
 void ACTION_TOOLBAR::ApplyConfiguration( const TOOLBAR_CONFIGURATION& aConfig )
 {
-    KI_ASSERT( GetParent() );
+    KI_CHECK2( GetParent(), return );
 
     // Keep each group's selection across the rebuild.
     std::map<std::string, std::string> currentGroupItems = m_groupSelections;
@@ -491,7 +491,7 @@ void ACTION_TOOLBAR::Add( const TOOL_ACTION& aAction )
 
 void ACTION_TOOLBAR::Add( const TOOL_ACTION& aAction, bool aIsToggleEntry, bool aIsCancellable )
 {
-    KI_ASSERT( GetParent() );
+    KI_CHECK2( GetParent(), return );
     KI_ASSERT_MSG( !( aIsCancellable && !aIsToggleEntry ),
                   wxS( "aIsCancellable requires aIsToggleEntry" ) );
 
@@ -541,7 +541,7 @@ void ACTION_TOOLBAR::AddScaledSeparator( wxWindow* aWindow )
 
 void ACTION_TOOLBAR::Add( wxControl* aControl, const wxString& aLabel )
 {
-    KI_ASSERT( aControl );
+    KI_CHECK2( aControl, return );
     m_controlIDs.push_back( aControl->GetId() );
     AddControl( aControl, aLabel );
 }
@@ -561,8 +561,8 @@ void ACTION_TOOLBAR::AddGroup( std::unique_ptr<ACTION_GROUP> aGroup )
     const TOOL_ACTION* defaultAction = aGroup->GetDefaultAction();
     int                iconSize = Pgm().GetCommonSettings()->m_Appearance.toolbar_icon_size;
 
-    KI_ASSERT( GetParent() );
-    KI_ASSERT( defaultAction );
+    KI_CHECK2( GetParent(), return );
+    KI_CHECK2( defaultAction, return );
 
     // Turn this into a toggle entry if any one of the actions is a toggle entry
     bool isToggleEntry = false;
@@ -623,7 +623,7 @@ void ACTION_TOOLBAR::SelectAction( const TOOL_ACTION& aAction )
 
 void ACTION_TOOLBAR::doSelectAction( ACTION_GROUP* aGroup, const TOOL_ACTION& aAction )
 {
-    KI_ASSERT( GetParent() );
+    KI_CHECK2( GetParent(), return );
 
     int groupId = aGroup->GetUIId();
 
@@ -676,11 +676,11 @@ void ACTION_TOOLBAR::UpdateControlWidths()
 void ACTION_TOOLBAR::UpdateControlWidth( int aID )
 {
     wxAuiToolBarItem* item = FindTool( aID );
-    KI_ASSERT_MSG( item, wxString::Format( "No toolbar item found for ID %d", aID ) );
+    KI_CHECK_RET( item, wxString::Format( "No toolbar item found for ID %d", aID ) );
 
     // The control on the toolbar is stored inside the window field of the item
     wxControl* control = dynamic_cast<wxControl*>( item->GetWindow() );
-    KI_ASSERT_MSG( control, wxString::Format( "No control located in toolbar item with ID %d", aID ) );
+    KI_CHECK_RET( control, wxString::Format( "No control located in toolbar item with ID %d", aID ) );
 
     // Update the size the item has stored using the best size of the control
     control->InvalidateBestSize();

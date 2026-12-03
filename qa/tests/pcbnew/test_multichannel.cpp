@@ -34,11 +34,12 @@
 #include <zone.h>
 #include <drc/drc_item.h>
 #include <settings/settings_manager.h>
-#include <tools/multichannel_tool.h>
 #include <board_commit.h>
+#include <tools/multichannel_tool.h>
 #include <wx/filename.h>
 #include <wx/ffile.h>
 #include <pcb_io/kicad_sexpr/pcb_io_kicad_sexpr.h>
+#include <tools/pcb_control.h>
 #include <connectivity/topo_match.h>
 #include <geometry/shape_line_chain.h>
 #include <geometry/shape_utils.h>
@@ -1317,8 +1318,8 @@ BOOST_FIXTURE_TEST_CASE( ApplyDesignBlockLayoutCopiesSilkscreen, MULTICHANNEL_TE
                 return fp;
             };
 
-    // Source: a "design block" with two matched footprints and a silkscreen rectangle that
-    // is not associated with any footprint.
+    // Source: a "design block" with two matched footprints, a silkscreen rectangle,
+    // and a track that is not associated with any pad.
     FOOTPRINT* refFp1 = makeFootprint( wxT( "R1" ),
                                        VECTOR2I( pcbIUScale.mmToIU( 0 ), pcbIUScale.mmToIU( 0 ) ) );
     FOOTPRINT* refFp2 = makeFootprint( wxT( "R2" ),
@@ -1330,6 +1331,25 @@ BOOST_FIXTURE_TEST_CASE( ApplyDesignBlockLayoutCopiesSilkscreen, MULTICHANNEL_TE
     silkRect->SetLayer( F_SilkS );
     silkRect->SetStroke( STROKE_PARAMS( pcbIUScale.mmToIU( 0.15 ), LINE_STYLE::SOLID ) );
     m_board->Add( silkRect );
+
+    NETINFO_ITEM* unmappedNet = new NETINFO_ITEM( m_board.get(), wxT( "BLOCK_ONLY" ), 2 );
+    m_board->Add( unmappedNet );
+
+    PCB_TRACK* unmappedTrack = new PCB_TRACK( m_board.get() );
+    unmappedTrack->SetLayer( F_Cu );
+    unmappedTrack->SetWidth( pcbIUScale.mmToIU( 0.25 ) );
+    unmappedTrack->SetStart( VECTOR2I( pcbIUScale.mmToIU( 4 ), pcbIUScale.mmToIU( 2 ) ) );
+    unmappedTrack->SetEnd( VECTOR2I( pcbIUScale.mmToIU( 6 ), pcbIUScale.mmToIU( 2 ) ) );
+    unmappedTrack->SetNet( unmappedNet );
+    m_board->Add( unmappedTrack );
+
+    NETINFO_ITEM* retainedNet = new NETINFO_ITEM( m_board.get(), wxT( "BOARD_NET" ), 3 );
+    m_board->Add( retainedNet );
+
+    PCB_TRACK* retainedTrack = static_cast<PCB_TRACK*>( unmappedTrack->Duplicate( false ) );
+    retainedTrack->Move( VECTOR2I( 0, pcbIUScale.mmToIU( -4 ) ) );
+    retainedTrack->SetNet( retainedNet );
+    m_board->Add( retainedTrack );
 
     // Destination: a group containing the matched pair so RepeatLayout can find a parent group.
     FOOTPRINT* destFp1 = makeFootprint( wxT( "R3" ),
@@ -1369,6 +1389,9 @@ BOOST_FIXTURE_TEST_CASE( ApplyDesignBlockLayoutCopiesSilkscreen, MULTICHANNEL_TE
     dbRA.m_designBlockItems.insert( refFp1 );
     dbRA.m_designBlockItems.insert( refFp2 );
     dbRA.m_designBlockItems.insert( silkRect );
+    dbRA.m_designBlockItems.insert( unmappedTrack );
+    dbRA.m_designBlockItems.insert( retainedTrack );
+    dbRA.m_temporaryNets.insert( unmappedNet );
 
     // The Apply Design Block flow uses a synthetic copper-only rule area zone. The destination
     // zone is a temporary zone never added to the board.
@@ -1407,6 +1430,34 @@ BOOST_FIXTURE_TEST_CASE( ApplyDesignBlockLayoutCopiesSilkscreen, MULTICHANNEL_TE
 
     int result = mtTool->RepeatLayout( TOOL_EVENT(), dbRA, destRA, opts );
     BOOST_CHECK_MESSAGE( result >= 0, "RepeatLayout failed" );
+
+    int copiedTracks = 0;
+    int copiedUnmapped = 0;
+    int copiedRetained = 0;
+
+    for( PCB_TRACK* track : m_board->Tracks() )
+    {
+        if( track != unmappedTrack && track != retainedTrack )
+        {
+            copiedTracks++;
+            copiedUnmapped += track->GetNetCode() == 0;
+            copiedRetained += track->GetNetCode() == retainedNet->GetNetCode();
+        }
+    }
+
+    BOOST_CHECK_EQUAL( copiedTracks, 2 );
+    BOOST_CHECK_EQUAL( copiedUnmapped, 1 );
+    BOOST_CHECK_EQUAL( copiedRetained, 1 );
+
+    dbRA.m_designBlockItems.erase( unmappedTrack );
+    dbRA.m_temporaryNets.clear();
+    m_board->Remove( unmappedTrack );
+    m_board->Remove( unmappedNet );
+    delete unmappedTrack;
+    delete unmappedNet;
+    m_board->BuildConnectivity();
+
+    BOOST_CHECK_GE( mtTool->RepeatLayout( TOOL_EVENT(), dbRA, destRA, opts ), 0 );
 
     delete dbRA.m_zone;
     delete destRA.m_zone;
@@ -3865,10 +3916,11 @@ BOOST_FIXTURE_TEST_CASE( RepeatLayoutCopiesPadOverrides, MULTICHANNEL_TEST_FIXTU
 
     BOOST_REQUIRE( refPad );
 
-    refPad->SetLocalZoneConnection( ZONE_CONNECTION::NONE );
+    refPad->SetLocalZoneConnection( PADSTACK::ALL_LAYERS, ZONE_CONNECTION::NONE );
     refPad->SetLocalSolderMaskMargin( pcbIUScale.mmToIU( 0.15 ) );
 
-    BOOST_REQUIRE( targetFP->FindPadByNumber( wxT( "1" ) )->GetLocalZoneConnection() == ZONE_CONNECTION::INHERITED );
+    BOOST_REQUIRE( targetFP->FindPadByNumber( wxT( "1" ) )->GetLocalZoneConnection( PADSTACK::TEMP_ALL_LAYERS )
+                    == ZONE_CONNECTION::INHERITED );
 
     mtTool->CheckRACompatibility( refArea->m_zone );
 
@@ -3881,7 +3933,7 @@ BOOST_FIXTURE_TEST_CASE( RepeatLayoutCopiesPadOverrides, MULTICHANNEL_TEST_FIXTU
 
     BOOST_REQUIRE( targetPad );
 
-    BOOST_CHECK( targetPad->GetLocalZoneConnection() == ZONE_CONNECTION::NONE );
+    BOOST_CHECK( targetPad->GetLocalZoneConnection( PADSTACK::ALL_LAYERS ) == ZONE_CONNECTION::NONE );
     BOOST_CHECK( targetPad->GetLocalSolderMaskMargin() == refPad->GetLocalSolderMaskMargin() );
 }
 
@@ -4549,6 +4601,48 @@ BOOST_FIXTURE_TEST_CASE( RepeatFromSelection, REPEAT_TOOL_FIXTURE )
                                                         { return aPad->GetNetCode() > 0
                                                                  && seedNets.contains( aPad->GetNetCode() ); } ) );
     }
+}
+
+
+// Reverting a design block append leaves its nets registered with nothing using them (issue 24447)
+BOOST_FIXTURE_TEST_CASE( ApplyDesignBlockLayoutPrunesOrphanNets, MULTICHANNEL_TEST_FIXTURE )
+{
+    m_board = std::make_unique<BOARD>();
+    m_board->SetEnabledLayers( LSET::AllCuMask() | LSET::AllTechMask() );
+
+    TOOL_MANAGER       toolMgr;
+    MOCK_TOOLS_HOLDER* toolsHolder = new MOCK_TOOLS_HOLDER;
+    toolMgr.SetEnvironment( m_board.get(), nullptr, nullptr, nullptr, toolsHolder );
+
+    NETINFO_ITEM* padNet = new NETINFO_ITEM( m_board.get(), wxT( "PAD_NET" ) );
+    NETINFO_ITEM* trackNet = new NETINFO_ITEM( m_board.get(), wxT( "TRACK_NET" ) );
+    NETINFO_ITEM* orphanNet = new NETINFO_ITEM( m_board.get(), wxT( "Net-(D3-A)" ) );
+    m_board->Add( padNet );
+    m_board->Add( trackNet );
+    m_board->Add( orphanNet );
+
+    FOOTPRINT* fp = new FOOTPRINT( m_board.get() );
+    PAD*       pad = new PAD( fp );
+    pad->SetNet( padNet );
+    fp->Add( pad );
+    m_board->Add( fp );
+
+    PCB_TRACK* track = new PCB_TRACK( m_board.get() );
+    track->SetLayer( F_Cu );
+    track->SetEnd( VECTOR2I( pcbIUScale.mmToIU( 2 ), 0 ) );
+    track->SetNet( trackNet );
+    m_board->Add( track );
+
+    const int padCode = padNet->GetNetCode();
+    const int trackCode = trackNet->GetNetCode();
+    const int orphanCode = orphanNet->GetNetCode();
+
+    BOARD_COMMIT commit( &toolMgr );
+    PCB_CONTROL::PruneOrphanNets( m_board.get(), &commit );
+
+    BOOST_CHECK( m_board->FindNet( padCode ) != nullptr );
+    BOOST_CHECK( m_board->FindNet( trackCode ) != nullptr );
+    BOOST_CHECK( m_board->FindNet( orphanCode ) == nullptr );
 }
 
 

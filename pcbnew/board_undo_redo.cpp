@@ -34,6 +34,8 @@
  */
 
 #include <board_undo_redo.h>
+#include <embedded_files_undo_item.h>
+#include <undo_group_state.h>
 
 #include <unordered_map>
 
@@ -104,6 +106,7 @@ void BOARD_UNDO_REDO::CompleteEntry( PICKED_ITEMS_LIST& aEntry, unsigned aFirst,
         case UNDO_REDO::NEWITEM:
         case UNDO_REDO::DELETED:
         case UNDO_REDO::PAGESETTINGS:
+        case UNDO_REDO::EMBEDDED_FILES:
             break;
 
         default:
@@ -214,6 +217,8 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
                 }
             };
 
+    UNDO_GROUP_STATE groupState( aBoard, aEntry );
+
     // Undo in the reverse order of list creation: (this can allow stacked changes
     // like the same item can be changes and deleted in the same complex command
     for( int ii = (int) aEntry.GetCount() - 1; ii >= 0 ; ii-- )
@@ -232,7 +237,8 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
         if( status != UNDO_REDO::DELETED
                 && status != UNDO_REDO::DRILLORIGIN     // origin markers never on board
                 && status != UNDO_REDO::GRIDORIGIN      // origin markers never on board
-                && status != UNDO_REDO::PAGESETTINGS )  // nor are page settings proxy items
+                && status != UNDO_REDO::PAGESETTINGS     // nor are page settings proxy items
+                && status != UNDO_REDO::EMBEDDED_FILES )
         {
             if( !aBoard.ResolveItem( eda_item->m_Uuid, true ) )
             {
@@ -403,6 +409,10 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
 
             break;
 
+        case UNDO_REDO::EMBEDDED_FILES:
+            static_cast<EMBEDDED_FILES_UNDO_ITEM*>( eda_item )->Toggle( &aBoard );
+            break;
+
         default:
             KI_FAIL_MSG( wxString::Format( wxT( "BOARD_UNDO_REDO::Apply() error (unknown code %X)" ),
                                            aEntry.GetPickedItemStatus( ii ) ) );
@@ -417,41 +427,7 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
         }
     }
 
-    // We have now swapped all the group parent and group member pointers.  But it is a
-    // risky proposition to bet on the pointers being invariant, so validate them all.
-    for( int ii = 0; ii < (int) aEntry.GetCount(); ++ii )
-    {
-        ITEM_PICKER& wrapper = aEntry.GetItemWrapper( ii );
-
-        if( wrapper.GetStatus() == UNDO_REDO::DELETED )
-            continue;
-
-        BOARD_ITEM* parentGroup = aBoard.ResolveItem( wrapper.GetGroupId(), true );
-        BOARD_ITEM* boardItem = aBoard.ResolveItem( wrapper.GetItem()->m_Uuid, true );
-
-        if( boardItem )
-            boardItem->SetParentGroup( dynamic_cast<PCB_GROUP*>( parentGroup ) );
-
-        // Restore the group's member list, which BOARD::Remove() cleared above.
-        if( PCB_GROUP* parentPcbGroup = dynamic_cast<PCB_GROUP*>( parentGroup ) )
-            parentPcbGroup->GetItems().insert( boardItem );
-
-        if( EDA_GROUP* group = dynamic_cast<PCB_GROUP*>( wrapper.GetItem() ) )
-        {
-            // Items list may contain dodgy pointers, so don't use RemoveAll()
-            group->GetItems().clear();
-
-            for( const KIID& member : wrapper.GetGroupMembers() )
-            {
-                if( BOARD_ITEM* memberItem = aBoard.ResolveItem( member, true ) )
-                    group->AddItem( memberItem );
-            }
-        }
-
-        // And prepare for a redo by updating group info based on current image
-        if( EDA_ITEM* item = wrapper.GetLink() )
-            wrapper.SetLink( item );
-    }
+    groupState.Restore( aEntry );
 
     // Connectivity may have changed; rebuild internal caches to remove stale items
     if( aRebuildConnectivity && result.connectivityChanged )

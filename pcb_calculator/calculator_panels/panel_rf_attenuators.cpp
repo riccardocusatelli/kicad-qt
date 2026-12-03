@@ -97,7 +97,7 @@ void PANEL_RF_ATTENUATORS::UpdateUI()
 
 void PANEL_RF_ATTENUATORS::LoadSettings( PCB_CALCULATOR_SETTINGS* aCfg )
 {
-    KI_ASSERT( aCfg );
+    KI_CHECK2( aCfg, return );
 
     for( ATTENUATOR* attenuator : m_AttenuatorList )
         attenuator->ReadConfig();
@@ -109,7 +109,7 @@ void PANEL_RF_ATTENUATORS::LoadSettings( PCB_CALCULATOR_SETTINGS* aCfg )
 
 void PANEL_RF_ATTENUATORS::SaveSettings( PCB_CALCULATOR_SETTINGS* aCfg )
 {
-    KI_ASSERT( aCfg );
+    KI_CHECK2( aCfg, return );
 
     aCfg->m_Attenuators.type = m_AttenuatorsSelection->GetSelection();
 

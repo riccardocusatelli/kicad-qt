@@ -939,7 +939,7 @@ void FOOTPRINT_CHOOSER_FRAME::setupUIConditions()
     ACTION_MANAGER*       mgr = m_toolManager->GetActionManager();
     PCB_EDITOR_CONDITIONS cond( this );
 
-    KI_ASSERT( mgr );
+    KI_CHECK2( mgr, return );
 
     // clang-format off
 #define CHECK( x )  ACTION_CONDITIONS().Check( x )

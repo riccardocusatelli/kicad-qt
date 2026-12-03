@@ -285,6 +285,7 @@ static const TOOL_ACTION ACT_CustomTrackWidth( TOOL_ACTION_ARGS()
         .Tooltip( _( "Shows a dialog for changing the track width and via size." ) )
         .Icon( BITMAPS::width_track ) );
 
+// E belongs to the global Properties action outside spread mode. Init() gates it.
 static const TOOL_ACTION ACT_SpreadTracksSetDistance( TOOL_ACTION_ARGS()
         .Name( "pcbnew.InteractiveRouter.SpreadTracksSetDistance" )
         .Scope( AS_CONTEXT )
@@ -631,7 +632,7 @@ bool ROUTER_TOOL::Init()
 
     PCB_EDIT_FRAME* frame = getEditFrame<PCB_EDIT_FRAME>();
 
-    KI_ASSERT( frame );
+    KI_CHECK( frame, false );
 
     auto& menu = m_menu->GetMenu();
     menu.SetUntranslatedTitle( _HKI( "Interactive Router" ) );
@@ -765,6 +766,14 @@ bool ROUTER_TOOL::Init()
     mgr->SetConditions( ACT_SwitchCornerModeArc45,    CHECK( cornerModeArc45Cond ) );
     mgr->SetConditions( ACT_SwitchCornerModeArc90,    CHECK( cornerModeArc90Cond ) );
 
+    // Claim the spreading keys in spread mode only, or E never reaches PCB_ACTIONS::properties
+    // and the track and via size dialog stops opening while routing.
+    const ACTION_CONDITIONS spreading = ACTION_CONDITIONS().HotkeyEnable( spreadingTracksCond );
+
+    mgr->SetConditions( ACT_SpreadTracksSetDistance, spreading );
+    mgr->SetConditions( ACT_IncreaseSpreadingDistance, spreading );
+    mgr->SetConditions( ACT_DecreaseSpreadingDistance, spreading );
+
     auto diffPairCond =
         [this]( const SELECTION& )
         {
@@ -794,6 +803,8 @@ void ROUTER_TOOL::Reset( RESET_REASON aReason )
 {
     if( aReason == RUN )
         TOOL_BASE::Reset( aReason );
+    else
+        invalidateWorld();
 }
 
 // Saves the complete event log and the dump of the PCB, allowing us to
@@ -929,7 +940,7 @@ void ROUTER_TOOL::saveRouterDebugLog()
         if( item->OfKind( PNS::ITEM::HOLE_T ) )
             continue;
 
-        KI_ASSERT_MSG( item->Parent() != nullptr, "removed an item with no parent uuid?" );
+        KI_CHECK2_MSG( item->Parent() != nullptr, continue, "removed an item with no parent uuid?" );
 
         if( item->Parent() )
             logData.m_RemovedItems.insert( item->Parent()->m_Uuid );
@@ -1777,7 +1788,17 @@ bool ROUTER_TOOL::prepareInteractive( VECTOR2D aStartPosition )
     }
 
     m_originalActiveLayer = editFrame->GetActiveLayer();
-    editFrame->SetActiveLayer( pcbLayer );
+
+    // The layer change and the highlight below both recolour the whole view, and nothing is
+    // painted between them. Hold the first back so the highlight does the only pass.
+    bool recolorPending = false;
+
+    {
+        PCB_DRAW_PANEL_GAL::DEFERRED_RECOLOR deferRecolor( editFrame->GetCanvas() );
+
+        editFrame->SetActiveLayer( pcbLayer );
+        recolorPending = editFrame->GetCanvas()->WasRecolorDeferred();
+    }
 
     if( !getView()->IsLayerVisible( pcbLayer ) )
     {
@@ -1801,13 +1822,21 @@ bool ROUTER_TOOL::prepareInteractive( VECTOR2D aStartPosition )
         if( m_router->Mode() == PNS::PNS_MODE_ROUTE_DIFF_PAIR )
         {
             if( PNS::NET_HANDLE coupledNet = m_router->GetRuleResolver()->DpCoupledNet( m_startItem->Net() ) )
-                highlightNets( true, { m_startItem->Net(), coupledNet } );
+            {
+                if( highlightNets( true, { m_startItem->Net(), coupledNet } ) )
+                    recolorPending = false;
+            }
         }
         else
         {
-            highlightNets( true, { m_startItem->Net() } );
+            if( highlightNets( true, { m_startItem->Net() } ) )
+                recolorPending = false;
         }
     }
+
+    // Not every path above highlights, so the held-back pass may still be owed.
+    if( recolorPending )
+        editFrame->GetCanvas()->ChangeHighContrastLayer( pcbLayer );
 
     controls()->SetAutoPan( true );
 
@@ -1864,13 +1893,24 @@ bool ROUTER_TOOL::finishInteractive()
     m_startItem = nullptr;
     m_endItem   = nullptr;
 
-    frame()->SetActiveLayer( m_originalActiveLayer );
+    // As when starting, the layer change and the highlight would each recolour the whole view
+    bool recolorPending = false;
+
+    {
+        PCB_DRAW_PANEL_GAL::DEFERRED_RECOLOR deferRecolor( frame()->GetCanvas() );
+
+        frame()->SetActiveLayer( m_originalActiveLayer );
+        recolorPending = frame()->GetCanvas()->WasRecolorDeferred();
+    }
+
     UpdateMessagePanel();
     frame()->GetCanvas()->SetCurrentCursor( KICURSOR::ARROW );
     controls()->SetAutoPan( false );
     controls()->ForceCursorPosition( false );
     frame()->UndoRedoBlock( false );
-    highlightNets( false );
+
+    if( !highlightNets( false ) && recolorPending )
+        frame()->GetCanvas()->ChangeHighContrastLayer( m_originalActiveLayer );
 
     return true;
 }
@@ -2464,6 +2504,7 @@ int ROUTER_TOOL::onSpreadTracksSetDistance( const TOOL_EVENT& aEvent )
     WX_TEXT_ENTRY_DIALOG dlg( frame(), _( "Distance:" ), _( "Set Spreading Distance" ) );
     dlg.SetTextValidator( validator );
     int modalResult = dlg.ShowModal();
+
     if( modalResult == wxID_OK )
     {
         int newSpreadDist = wxAtoi( dlg.GetValue() );
@@ -2523,31 +2564,40 @@ int ROUTER_TOOL::SpreadTracks( const TOOL_EVENT& aEvent )
 
     bool pickingStartPoint = true;
 
-    setSelectableItemMask( PNS::ITEM::ARC_T | PNS::ITEM::SEGMENT_T );
-
     // Snapping uses ViewGetLOD(), which uses the layerVisibilityCache.  Catch any visibility
     // changes while routing.
     m_toolMgr->GetView()->SyncLayerVisibilityCache();
 
     PNS::ITEM_SET trackItems;
 
-    for( EDA_ITEM* item : curSelection.GetItemsSortedBySelectionOrder() )
-    {
-        if( item->Type() == PCB_TRACE_T || item->Type() == PCB_ARC_T )
-        {
-            auto       bitem = static_cast<BOARD_CONNECTED_ITEM*>( item );
-            PNS::ITEM* ritem = m_router->GetWorld()->FindItemByParent( bitem );
-            if( ritem )
-                trackItems.Add( ritem );
-        }
-    }
+    auto loadTrackItems =
+            [&]()
+            {
+                for( EDA_ITEM* item : curSelection.GetItemsSortedBySelectionOrder() )
+                {
+                    if( item->Type() == PCB_TRACE_T || item->Type() == PCB_ARC_T )
+                    {
+                        auto       bitem = static_cast<BOARD_CONNECTED_ITEM*>( item );
+                        PNS::ITEM* ritem = m_router->GetWorld()->FindItemByParent( bitem );
+
+                        if( ritem )
+                            trackItems.Add( ritem );
+                    }
+                }
+            };
+
+    loadTrackItems();
 
     if( trackItems.Empty() )
     {
         frame->ShowInfoBarError( _( "Please select a group of tracks you want to spread." ) );
         return 0;
     }
+
     frame->ShowInfoBarMsg( _( "Pick a track you want to spread other tracks around." ) );
+
+    // Only tracks are pickable while spreading.
+    setSelectableItemMask( PNS::ITEM::ARC_T | PNS::ITEM::SEGMENT_T );
 
     // Main loop: keep receiving events
     while( TOOL_EVENT* evt = Wait() )
@@ -2570,10 +2620,13 @@ int ROUTER_TOOL::SpreadTracks( const TOOL_EVENT& aEvent )
         else if( evt->Action() == TA_UNDO_REDO_PRE )
         {
             m_router->ClearWorld();
+            loadTrackItems();
         }
-        else if( evt->Action() == TA_UNDO_REDO_POST || evt->Action() == TA_MODEL_CHANGE )
+        else if( evt->Action() == TA_UNDO_REDO_POST
+                 || ( evt->Action() == TA_MODEL_CHANGE && !isWorldInSync() ) )
         {
             m_router->SyncWorld();
+            loadTrackItems();
         }
         else if( evt->IsMotion() )
         {
@@ -2599,6 +2652,7 @@ int ROUTER_TOOL::SpreadTracks( const TOOL_EVENT& aEvent )
                 pickingStartPoint = false;
 
                 frame->GetInfoBar()->Dismiss();
+
                 if( !m_router->StartRouting( m_startSnapPoint, m_startItem, m_startItem->Layer(), trackItems ) )
                 {
                     m_cancelled = true;
@@ -2656,6 +2710,7 @@ int ROUTER_TOOL::SpreadTracks( const TOOL_EVENT& aEvent )
 
     m_startItem = nullptr;
 
+    setSelectableItemMask( PNS::ITEM::ANY_T );
     controls->ForceCursorPosition( false );
     highlightNets( false );
 
@@ -2735,7 +2790,8 @@ int ROUTER_TOOL::MainLoop( const TOOL_EVENT& aEvent )
         {
             m_router->ClearWorld();
         }
-        else if( evt->Action() == TA_UNDO_REDO_POST || evt->Action() == TA_MODEL_CHANGE )
+        else if( evt->Action() == TA_UNDO_REDO_POST
+                 || ( evt->Action() == TA_MODEL_CHANGE && !isWorldInSync() ) )
         {
             m_router->SyncWorld();
         }
@@ -3077,7 +3133,7 @@ static DRAG_KIND dragKindOf( const PCB_SELECTION& aSelection )
 }
 
 
-bool ROUTER_TOOL::CanInlineDrag( int aDragMode )
+bool ROUTER_TOOL::CanInlineDrag()
 {
     m_toolMgr->RunAction<CLIENT_SELECTION_FILTER>( ACTIONS::selectionCursor, NeighboringSegmentFilter );
     const PCB_SELECTION& selection = m_toolMgr->GetTool<PCB_SELECTION_TOOL>()->GetSelection();
@@ -3089,13 +3145,14 @@ bool ROUTER_TOOL::CanInlineDrag( int aDragMode )
 
     switch( dragKindOf( selection ) )
     {
-    case DRAG_KIND::TRACKS_KIND: return true;
+    case DRAG_KIND::TRACKS_KIND:
+        return true;
 
-    // Neither footprints nor a block drag free angle
     case DRAG_KIND::FOOTPRINTS_KIND:
-    case DRAG_KIND::BLOCK: return !( aDragMode & PNS::DM_FREE_ANGLE );
+    case DRAG_KIND::BLOCK: return true;
 
-    default: return false;
+    default:
+        return false;
     }
 }
 
@@ -3204,18 +3261,21 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
 
     // The PNS world may be stale if the board has been modified since the last sync (e.g. by
     // a Move operation). Sync it now so that FindItemByParent and joint lookups work correctly.
-    m_router->SyncWorld();
+    if( wasLocked || !isWorldInSync() )
+        m_router->SyncWorld();
 
-    // A footprint with no copper the router can see cannot be dragged, and showing it in the
-    // preview would promise a move the commit will not make
-    for( auto it = footprints.begin(); it != footprints.end(); )
+    // The router moves a footprint through its pads, so one with none it can see is carried here
+    std::vector<FOOTPRINT*> carriedFootprints;
+
+    for( FOOTPRINT* footprint : footprints )
     {
         bool hasSolid = false;
 
-        for( PAD* pad : ( *it )->Pads() )
+        for( PAD* pad : footprint->Pads() )
             hasSolid |= !m_router->GetWorld()->FindItemsByParent( pad ).empty();
 
-        it = hasSolid ? std::next( it ) : footprints.erase( it );
+        if( !hasSolid )
+            carriedFootprints.push_back( footprint );
     }
 
     // Snapping uses ViewGetLOD(), which uses the layerVisibilityCache.  Make sure it's up-to-date.
@@ -3223,8 +3283,9 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
 
     if( !footprints.empty() )
     {
-        // A block drag has its own algorithm, and the leader logic below assumes a lone footprint
-        if( footprints.size() == 1 && !blockDrag )
+        // A block drag has its own algorithm, and the leader logic below assumes a lone
+        // footprint the router can move
+        if( footprints.size() == 1 && !blockDrag && carriedFootprints.empty() )
             singleFootprintDrag = true;
 
         if( showCourtyardConflicts )
@@ -3361,10 +3422,14 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
         // Check if user wants to warp the mouse to origin of moved object
 
         if( editFrame->GetMoveWarpsCursor() )
+        {
             tweakedMousePos = footprint->GetPosition(); // Use footprint anchor to warp mouse
+        }
         else
+        {
             tweakedMousePos = GetClampedCoords( controls()->GetCursorPosition(),
                                                 COORDS_PADDING ); // Just use current mouse pos
+        }
 
         // We tweak the mouse position using the value from above, and then use that as the
         // start position to prevent the footprint from jumping when we start dragging.
@@ -3407,6 +3472,7 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
         restoreSelection( selection );
         controls()->ForceCursorPosition( false );
         highlightNets( false );
+
         return 0;
     }
 
@@ -3451,6 +3517,7 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
 
     bool hasMouseMoved = false;
     bool hasMultidragCancelled = false;
+    bool committed = false;
 
     while( TOOL_EVENT* evt = Wait() )
     {
@@ -3575,7 +3642,7 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
             bool forceCommit = evt->Modifier( MD_CTRL );
 
             updateEndItem( *evt );
-            m_router->FixRoute( m_endSnapPoint, m_endItem, forceFinish, forceCommit );
+            committed = m_router->FixRoute( m_endSnapPoint, m_endItem, forceFinish, forceCommit );
             leaderSegments = m_router->GetLastCommittedLeaderSegments();
 
             break;
@@ -3650,6 +3717,20 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
     if( m_router->RoutingInProgress() )
         m_router->StopRouting();
 
+    if( committed && !carriedFootprints.empty() && m_endSnapPoint != p )
+    {
+        BOARD_COMMIT commit( frame() );
+        VECTOR2I     offset = m_endSnapPoint - p;
+
+        for( FOOTPRINT* footprint : carriedFootprints )
+        {
+            commit.Modify( footprint );
+            footprint->Move( offset );
+        }
+
+        // Appending keeps the whole drag in one undo step
+        commit.Push( _( "Drag" ), APPEND_UNDO );
+    }
 
     if( itemsToDrag.Size() && hasMultidragCancelled )
     {
@@ -3802,8 +3883,8 @@ void ROUTER_TOOL::UpdateMessagePanel()
 
             NETINFO_ITEM* netA = static_cast<NETINFO_ITEM*>( nets[0] );
             NETINFO_ITEM* netB = static_cast<NETINFO_ITEM*>( nets[1] );
-            KI_ASSERT( netA );
-            KI_ASSERT( netB );
+            KI_CHECK2( netA, return );
+            KI_CHECK2( netB, return );
 
             description = wxString::Format( _( "Routing Diff Pair: %s" ),
                                             netA->GetNetname() + wxT( ", " ) + netB->GetNetname() );

@@ -98,7 +98,7 @@ void SYMBOL_DIFF_WIDGET::DisplayDiff( LIB_SYMBOL* aSchSymbol, LIB_SYMBOL* aLibSy
         delete m_previewItem;
         m_previewItem = nullptr;
 
-        KI_ASSERT( m_libraryItem );
+        KI_CHECK2( m_libraryItem, return );
 
         view->Remove( m_libraryItem );
         delete m_libraryItem;

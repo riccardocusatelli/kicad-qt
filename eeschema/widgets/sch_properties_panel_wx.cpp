@@ -30,6 +30,10 @@
 #include <properties/pg_editors.h>
 #include <properties/pg_properties.h>
 #include <sch_base_frame.h>
+#include <sch_symbol.h>
+#include <tool/tool_manager.h>
+#include <tools/sch_actions.h>
+#include <tools/sch_mdw_part_tool.h>
 #include <core/ki_assert.h>
 
 
@@ -114,6 +118,7 @@ void SCH_PROPERTIES_PANEL::registerEditors()
     Bind( wxEVT_MENU, &SCH_PROPERTIES_PANEL::onContextMenu, this, ID_CTX_ADD_CUSTOM_PROPERTY );
     Bind( wxEVT_MENU, &SCH_PROPERTIES_PANEL::onContextMenu, this, ID_CTX_REMOVE_FIELD );
     Bind( wxEVT_MENU, &SCH_PROPERTIES_PANEL::onContextMenu, this, ID_CTX_REMOVE_CUSTOM_PROPERTY );
+    Bind( wxEVT_MENU, &SCH_PROPERTIES_PANEL::onContextMenu, this, ID_CTX_ASSIGN_PART );
         return symbolNetlist();
     };
 
@@ -178,6 +183,17 @@ bool SCH_PROPERTIES_PANEL::isKeyEditable( const wxPGProperty* aPGProp ) const
 
 bool SCH_PROPERTIES_PANEL::buildContextMenu( wxMenu& aMenu, wxPGProperty* aPGProp )
 {
+    SELECTION          fallbackSelection;
+    const SELECTION&   selection = getSelection( fallbackSelection );
+    SCH_MDW_PART_TOOL* partTool = m_frame->GetToolManager()->GetTool<SCH_MDW_PART_TOOL>();
+
+    if( partTool && m_frame->IsType( FRAME_SCH ) && selection.Size() == 1
+        && selection.Front()->Type() == SCH_SYMBOL_T
+        && partTool->CanAssignPart( *static_cast<const SCH_SYMBOL*>( selection.Front() ) ) )
+    {
+        aMenu.Append( ID_CTX_ASSIGN_PART, _( "Assign Part..." ) );
+    }
+
     if( aPGProp->IsCategory() )
     {
         if( aPGProp->GetLabel() == wxGetTranslation( _HKI( "Fields" ) ) )
@@ -218,6 +234,7 @@ void SCH_PROPERTIES_PANEL::onContextMenu( wxCommandEvent& aEvent )
     case ID_CTX_ADD_CUSTOM_PROPERTY:   addBlankCustomProperty();                 break;
     case ID_CTX_REMOVE_FIELD:          removeField( m_contextMenuPropertyName ); break;
     case ID_CTX_REMOVE_CUSTOM_PROPERTY: removeCustomProperty( m_contextMenuPropertyName ); break;
+    case ID_CTX_ASSIGN_PART:           m_frame->GetToolManager()->RunAction( SCH_ACTIONS::mdwAssignPart ); break;
     default:                                                                     break;
     }
 }

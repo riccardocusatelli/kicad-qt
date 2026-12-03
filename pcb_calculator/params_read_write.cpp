@@ -86,7 +86,7 @@ PANEL_TRANSLINE* getTranslinePanel()
     PCB_CALCULATOR_FRAME* frame     = (PCB_CALCULATOR_FRAME*) wxTheApp->GetTopWindow();
     PANEL_TRANSLINE*      transline = frame->GetCalculator<PANEL_TRANSLINE>();
 
-    KI_ASSERT( transline );
+    KI_CHECK( transline, nullptr );
     return transline;
 }
 

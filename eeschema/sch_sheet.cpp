@@ -1023,7 +1023,7 @@ wxString SCH_SHEET::GetFieldText( const wxString& aFieldName, const SCH_SHEET_PA
 
 void SCH_SHEET::AddPin( SCH_SHEET_PIN* aSheetPin )
 {
-    KI_ASSERT( aSheetPin != nullptr );
+    KI_CHECK2( aSheetPin != nullptr, return );
     KI_ASSERT( aSheetPin->Type() == SCH_SHEET_PIN_T );
 
     if( SCH_SCREEN* screen = GetParentScreen() )
@@ -1037,7 +1037,7 @@ void SCH_SHEET::AddPin( SCH_SHEET_PIN* aSheetPin )
 
 void SCH_SHEET::RemovePin( const SCH_SHEET_PIN* aSheetPin )
 {
-    KI_ASSERT( aSheetPin != nullptr );
+    KI_CHECK2( aSheetPin != nullptr, return );
     KI_ASSERT( aSheetPin->Type() == SCH_SHEET_PIN_T );
 
     for( auto i = m_pins.begin(); i < m_pins.end(); ++i )

@@ -68,6 +68,14 @@ PCB_NET_INSPECTOR_PANEL::PCB_NET_INSPECTOR_PANEL( wxWindow* parent, PCB_EDIT_FRA
 
     // Connect to board events
     m_frame->Bind( EDA_EVT_UNITS_CHANGED, &PCB_NET_INSPECTOR_PANEL::onUnitsChanged, this );
+    m_frame->AddBoardChangeListener( this,
+                                     [this]( BOARD_CHANGE aChange )
+                                     {
+                                         if( aChange == BOARD_CHANGE::CHANGING )
+                                             onFrameBoardChanging();
+                                         else
+                                             onFrameBoardChanged();
+                                     } );
 
     // Connect to wxDataViewCtrl events
     m_netsList->Bind( wxEVT_DATAVIEW_ITEM_EXPANDED, &PCB_NET_INSPECTOR_PANEL::OnExpandCollapseRow, this );
@@ -86,6 +94,7 @@ PCB_NET_INSPECTOR_PANEL::~PCB_NET_INSPECTOR_PANEL()
 
     // Disconnect from board events
     m_frame->Unbind( EDA_EVT_UNITS_CHANGED, &PCB_NET_INSPECTOR_PANEL::onUnitsChanged, this );
+    m_frame->RemoveBoardChangeListener( this );
 
     // Connect to wxDataViewCtrl events
     m_netsList->Unbind( wxEVT_DATAVIEW_ITEM_EXPANDED, &PCB_NET_INSPECTOR_PANEL::OnExpandCollapseRow, this );
@@ -299,8 +308,7 @@ void PCB_NET_INSPECTOR_PANEL::buildNetsList( const bool rebuildColumns )
 
     m_netsList->Freeze();
 
-    PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    PANEL_NET_INSPECTOR_SETTINGS* cfg = &localSettings.m_NetInspectorPanel;
+    PANEL_NET_INSPECTOR_SETTINGS* cfg = &settings();
 
     // Refresh all filtering / grouping settings
     readFilterSettings( cfg );
@@ -309,7 +317,7 @@ void PCB_NET_INSPECTOR_PANEL::buildNetsList( const bool rebuildColumns )
     m_dataModel->SetIsTimeDomain( m_showTimeDomainDetails );
 
     // Attempt to keep any expanded groups open
-    if( m_boardLoaded && !m_boardLoading )
+    if( !m_boardLoading )
     {
         cfg->expanded_rows.clear();
         DATA_MODEL* model = static_cast<DATA_MODEL*>( m_netsList->GetModel() );
@@ -545,8 +553,7 @@ void PCB_NET_INSPECTOR_PANEL::OnHeaderContextMenu( wxDataViewEvent& event )
 
 void PCB_NET_INSPECTOR_PANEL::OnConfigButton( wxCommandEvent& event )
 {
-    PROJECT_LOCAL_SETTINGS& localSettings = Pgm().GetSettingsManager().Prj().GetLocalSettings();
-    auto&                   cfg = localSettings.m_NetInspectorPanel;
+    PANEL_NET_INSPECTOR_SETTINGS& cfg = settings();
 
     const LIST_ITEM* selItem = nullptr;
 
@@ -740,6 +747,12 @@ void PCB_NET_INSPECTOR_PANEL::setSearchText( const wxString& aText )
 {
     // ChangeValue avoids the wxEVT_TEXT that SetValue fires, which doubled buildNetsList()
     m_searchCtrl->ChangeValue( aText );
+}
+
+
+void PCB_NET_INSPECTOR_PANEL::runLater( std::function<void()> aFunction )
+{
+    CallAfter( std::move( aFunction ) );
 }
 
 

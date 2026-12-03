@@ -47,7 +47,7 @@ public:
 private:
     BOARD_PRINTOUT_SETTINGS* settings() const
     {
-        KI_ASSERT( dynamic_cast<BOARD_PRINTOUT_SETTINGS*>( m_settings ) );
+        KI_CHECK( dynamic_cast<BOARD_PRINTOUT_SETTINGS*>( m_settings ), nullptr );
         return static_cast<BOARD_PRINTOUT_SETTINGS*>( m_settings );
     }
 

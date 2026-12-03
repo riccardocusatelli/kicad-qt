@@ -39,6 +39,7 @@
 #include "eda_3d_viewer_frame.h"
 #include "dialogs/appearance_controls_3D.h"
 #include <bitmaps.h>
+#include <confirm.h>
 #include <core/arraydim.h>
 #include <eda_3d_viewer_settings.h>
 #include <kiplatform/ui.h>
@@ -222,6 +223,9 @@ bool EDA_3D_VIEWER_FRAME::getExportFileName( EDA_3D_VIEWER_EXPORT_FORMAT& aForma
         const wxString ext = ( detectedFormat == EDA_3D_VIEWER_EXPORT_FORMAT::JPEG ) ?
                             FILEEXT::JpegFileExtension : FILEEXT::PngFileExtension;
         m_defaultSaveScreenshotFileName.SetExt( ext );
+
+        if( !ConfirmAddedExtensionOverwrite( this, dlg.GetPath(), m_defaultSaveScreenshotFileName.GetFullPath() ) )
+            return false;
     }
 
     // Update the format parameter

@@ -388,7 +388,7 @@ public:
 
     GBR_LAYOUT* GetGerberLayout() const
     {
-        KI_ASSERT( m_gerberLayout );
+        KI_CHECK( m_gerberLayout, nullptr );
         return m_gerberLayout;
     }
 

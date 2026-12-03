@@ -14,7 +14,7 @@ Offset 0x0000: File Header (~4KB)
   - Board units (1 byte: 0x01=Imperial, 0x02=Metric)
   - Units divisor (4 bytes)
   - String count (explicit field pre-V180, embedded in Unknown2 for V180)
-  - Layer map (256 entries)
+  - Layer map (28 entries of 8 bytes, indexed by layer class)
 
 Offset 0x1200: String Table
   - Repeated: [4-byte ID] [null-terminated string]
@@ -77,14 +77,9 @@ placed instance are board-absolute with final layers already applied.
 ## Linked Lists
 
 Most block types form singly-linked lists via a `m_Next` field containing
-the key of the next block. The header list descriptors. Each descriptor is
-a tail word followed by a head word. Walking a linked list starts from the
-head key, looks up each block by key, and follows `m_Next` until 0 or the tail key.
-
-The tail is a per-list terminator: within a file the tails form one
-consecutive run of values, and each list ends when a block's `m_Next`
-equals its own tail. The run starts at 0x65 in most files, and at 0x01
-or 0x1001 in some later ones.
+the key of the next block. The header contains 22 linked list descriptors
+with head and tail keys. Walking a linked list starts from the head key,
+looks up each block by key, and follows `m_Next` until 0 or the tail key.
 
 The `m_Key` field serves as a global block identifier. All blocks are
 indexed by key in a flat hash map (`m_ObjectKeyMap`).
@@ -182,7 +177,7 @@ have 24 descriptors starting at offset 0x60.
 | 0x22 | BLK_0x22                | Unknown                              |
 | 0x23 | BLK_0x23_RATLINE        | Ratsnest line                        |
 | 0x24 | BLK_0x24_RECT           | Rectangle shape                      |
-| 0x26 | BLK_0x26                | Match group indirection (diff pair)  |
+| 0x26 | BLK_0x26                | Group indirection (groups, fills)    |
 | 0x27 | BLK_0x27                | Constraint manager cross-ref table   |
 | 0x28 | BLK_0x28_SHAPE          | Polygon shape (zones, fills, pads)   |
 | 0x29 | BLK_0x29_PIN            | Pin instance in .dra files           |
@@ -437,6 +432,18 @@ BOUNDARY 0x28 shape
 The table pointer is version-conditional: `m_TablePtr` exists in V172+,
 `m_TablePtr_16x` exists in pre-V172. One or the other will be populated.
 
+A boundary that also belongs to a module or replicate group points at a
+0x26 group indirection instead of at its 0x2C TABLE. Its `m_MemberPtr`
+leads on to the table and its `m_GroupPtr` names the parent group. Note
+that this is the mirror image of the fill case above, where the 0x26's
+`m_GroupPtr` is the one that reaches the table. Without this hop the
+zone imports with no net and no fill. VCU118 has 158 such boundaries.
+
+Non-zone boundaries, such as team design partition boundaries, use the
+same indirection but point `m_MemberPtr` back at the 0x28 shape instead
+of at a table. They are not copper zones: their subclass runs past the
+end of the ETCH layer list, so it does not name a copper layer.
+
 The 0x37 pointer array holds keys of blocks, of which the 0x1B NET
 block provides net information and 0x28 SHAPE blocks specify fills.
 The `m_Count` field indicates how many entries are specified in the
@@ -527,10 +534,13 @@ stackup order (0 = top, N-1 = bottom).
 
 ### Custom Layer Lists
 
-The header layer map contains a 0x2A LAYER_LIST pointer for each
-class. Multiple classes can share the same list. The subclass byte
-indexes into this list for low-valued subclass codes. Each entry
-provides a layer name string.
+The header layer map holds a 0x2A LAYER_LIST key for each class.
+Multiple classes can share the same list. The subclass byte indexes
+into this list for low-valued subclass codes. Each entry provides a
+layer name string.
+
+The map is indexed by class number and has 28 entries, covering
+class 0x00 up to class 0x1b. This appears to be a constant value.
 
 ## Footprints (0x2B / 0x2D)
 
@@ -847,9 +857,21 @@ name (`m_NameStrKey`) and dimension value. Not currently imported.
 
 ## Block 0x27 (Constraint Manager Cross-Reference Table)
 
-The 0x27 block extends to an offset defined in the header (`m_0x27_End`).
-Size scales with board complexity (10KB for simple boards to 4MB for
-VCU118).
+The 0x27 block extends to an offset defined in the header (`m_0x27_End`),
+or to the end of the file if the offset is zero.
+
+There is apparently no explicit length field for this block: the
+length must be inferred from offset or the end of the file.
+
+The block contains keys of "non-container" objects, such as segments, arcs,
+placed pads, vias, ratlines, etc. Container types like tracks, text
+wrappers, 0x14, 0x03, nets, footprints, etc. are not found in this block.
+
+The keys appear to be stored in "chunks" separated by zero values. It
+is not known what these blocks represent.
+
+It is not known how these chunks are organized or exactly how these
+keys are used.
 
 ### Binary Layout
 

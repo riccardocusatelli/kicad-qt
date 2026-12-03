@@ -219,6 +219,12 @@ bool EDA_3D_VIEWER_FRAME::getExportFileName( EDA_3D_VIEWER_EXPORT_FORMAT& aForma
         const wxString ext = ( detectedFormat == EDA_3D_VIEWER_EXPORT_FORMAT::JPEG ) ?
                             FILEEXT::JpegFileExtension : FILEEXT::PngFileExtension;
         m_defaultSaveScreenshotFileName.SetExt( ext );
+
+        if( !ConfirmAddedExtensionOverwrite( this, ToWxString( dlg.selectedFiles().first() ),
+                                             m_defaultSaveScreenshotFileName.GetFullPath() ) )
+        {
+            return false;
+        }
     }
 
     // Update the format parameter

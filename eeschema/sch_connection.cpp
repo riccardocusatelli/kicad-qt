@@ -349,7 +349,7 @@ void SCH_CONNECTION::Clone( const SCH_CONNECTION& aOther )
 
 bool SCH_CONNECTION::IsDriver() const
 {
-    KI_ASSERT( Parent() );
+    KI_CHECK( Parent(), false );
 
     switch( Parent()->Type() )
     {

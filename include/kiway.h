@@ -153,6 +153,14 @@ public:
      */
     static FACE_T KifaceType( FRAME_T aFrameType );
 
+    /**
+     * Under the project manager the libraries of a face load once an editor that uses them is open, since they
+     * stay in memory for as long as the process lives.  Call from the main thread only.
+     *
+     * @return true when the kiface of aFace should preload its libraries now.
+     */
+    bool IsLibraryPreloadWanted( FACE_T aFace );
+
     // If you change the vtable, recompile all of KiCad.
 
     /**
@@ -246,6 +254,9 @@ public:
      */
     void ProjectChanged() override;
 
+    /// The project file was replaced and reloaded: tell the editors to drop what they resolved from it.
+    void ProjectSettingsReplaced() override;
+
     KIWAY( int aCtlBits, wxFrame* aTop = nullptr );
 
     /**
@@ -279,6 +290,9 @@ private:
      *         or NULL if this KIWAY_PLAYER was not yet created, or was closed
      */
     KIWAY_PLAYER* GetPlayerFrame( FRAME_T aFrameType );
+
+    /// True when an editor or viewer that uses the libraries of aFace is open
+    bool hasLibraryPlayer( FACE_T aFace );
 
     wxFrame*        m_top;      // Usually m_top is the Project manager
 

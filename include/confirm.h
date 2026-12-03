@@ -120,6 +120,17 @@ KICOMMON_API void DisplayInfoMessage( TOOLKIT_WINDOW_ARG parent, const wxString&
 KICOMMON_API bool IsOK( TOOLKIT_WINDOW_ARG aParent, const wxString& aMessage );
 
 /**
+ * Ask before replacing a file that exists only under the extension added after a save dialog.
+ *
+ * @param aParent is the parent window.
+ * @param aDialogPath is the path returned by the save dialog.
+ * @param aSavePath is the path that will actually be written.
+ * @return true if the save may proceed, false if the user declined.
+ */
+KICOMMON_API bool ConfirmAddedExtensionOverwrite( TOOLKIT_WINDOW_ARG aParent, const wxString& aDialogPath,
+                                                  const wxString& aSavePath );
+
+/**
  * Display a warning dialog with \a aMessage and returns the user response.
  *
  * @param aParent is the parent window.  NULL can be used if the parent is the top level window.
@@ -162,5 +173,17 @@ KICOMMON_API int SelectSingleOption( TOOLKIT_WINDOW_ARG aParent, const wxString&
  * @return true if the operating system is unsupported
  */
 KICOMMON_API bool WarnUserIfOperatingSystemUnsupported();
+
+/**
+ * Check if a path can be shortened relative to the project path.
+ * If it can, prompt the user asking whether to make the path relative.
+ *
+ * @param aParent is the parent window for the prompt dialog.
+ * @param path is the file or directory path to consider.
+ * @param projectPath is the project directory path.
+ * @return The relative path if chosen, otherwise the original path.
+ */
+KICOMMON_API wxString MakeRelativePathWithPrompt( TOOLKIT_WINDOW_ARG aParent, const wxString& aPath,
+                                                  const wxString& aProjectPath );
 
 #endif /* __INCLUDE__CONFIRM_H__ */

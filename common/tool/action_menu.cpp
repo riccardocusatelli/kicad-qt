@@ -381,7 +381,7 @@ void ACTION_MENU::updateHotKeys()
 {
     TOOL_MANAGER* toolMgr = getToolManager();
 
-    KI_ASSERT( toolMgr );
+    KI_CHECK2( toolMgr, return );
 
     for( std::pair<const int, const TOOL_ACTION*>& ii : m_toolActions )
     {
@@ -739,7 +739,7 @@ wxMenuItem* ACTION_MENU::appendCopy( const wxMenuItem* aSource )
     if( aSource->IsSubMenu() )
     {
         ACTION_MENU* menu = dynamic_cast<ACTION_MENU*>( aSource->GetSubMenu() );
-        KI_ASSERT_MSG( menu, wxS( "Submenus are expected to be a ACTION_MENU" ) );
+        KI_ASSERT_MSG( menu, wxS( "Submenus are expected to be a ACTION_MENU" )  );
 
         if( menu )
         {

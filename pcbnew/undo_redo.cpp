@@ -279,7 +279,7 @@ bool PCB_BASE_EDIT_FRAME::PutDataInPreviousState( PICKED_ITEMS_LIST* aList, bool
     {
         if( !result.dirtyRuleAreas.empty()
                 && (   GetPcbNewSettings()->m_Display.m_TrackClearance == SHOW_WITH_VIA_ALWAYS
-                    || GetPcbNewSettings()->m_Display.m_PadClearance ) )
+                    || GetPcbNewSettings()->m_ViewersDisplay.m_PadClearance ) )
         {
             GetCanvas()->GetView()->UpdateCollidingItems( result.dirtyRuleAreas,
                                                           { PCB_TRACE_T, PCB_ARC_T, PCB_VIA_T,

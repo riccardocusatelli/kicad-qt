@@ -36,7 +36,7 @@ DIALOG_SCH_FIND::DIALOG_SCH_FIND( SCH_BASE_FRAME* aParent, SCH_SEARCH_DATA* aDat
         m_findReplaceData( aData ),
         m_findDirty( true )
 {
-    KI_ASSERT_MSG( m_findReplaceData, wxT( "can't create find dialog without data" ) );
+    KI_CHECK2_MSG( m_findReplaceData, return, wxT( "can't create find dialog without data" ) );
 
     OptOut( m_comboFind );
     OptOut( m_comboReplace );

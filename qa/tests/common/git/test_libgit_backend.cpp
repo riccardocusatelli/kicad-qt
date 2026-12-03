@@ -41,10 +41,12 @@
 #include <git/git_commit_handler.h>
 #include <git/git_clone_handler.h>
 #include <git/kigit_transport.h>
+#include <qa_utils/file_utils.h>
 #include <qa_utils/git_test_fixture.h>
 
 #include <git2.h>
 
+#include <local_history.h>
 #include <project.h>
 #include <project/project_local_settings.h>
 #include <settings/settings_manager.h>
@@ -54,8 +56,12 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <future>
+#include <chrono>
+#include <clocale>
 #include <optional>
 #include <set>
 #include <thread>
@@ -73,6 +79,7 @@ static const char* TEST_AUTHOR_EMAIL = "test@kicad.example";
 static const char* CAMPAIGN_PRO = "ctrl-board.kicad_pro";
 static const char* CAMPAIGN_SCH = "pic_sockets.kicad_sch";
 static const char* CAMPAIGN_ROOT_SCH = "ctrl-board.kicad_sch";
+static const wxString CTRL_BOARD_PREFIX = wxS( "ctrl-board/" );
 
 // A pathspec that matches its twin unless paths are matched literally
 static const char* PATTERN_SCH = "pic_sockets[1].kicad_sch";
@@ -256,6 +263,25 @@ struct GIT_BACKEND_FIXTURE : KI_TEST::GIT_TEST_FIXTURE
                                        "\"text_variables\": { \"STAGE\": \"local\" }" );
         KI_TEST::WriteGitFile( m_repoPath, CAMPAIGN_PRO, edited );
         return edited;
+    }
+
+
+    /// Commit the campaign's ctrl-board files in their own project folder and return its path
+    wxString commitCtrlBoard( git_repository* aRepo )
+    {
+        for( const char* name : { CAMPAIGN_PRO, CAMPAIGN_ROOT_SCH, CAMPAIGN_SCH } )
+            KI_TEST::WriteGitFile( m_repoPath, CTRL_BOARD_PREFIX + wxString::FromUTF8( name ), campaignFile( name ) );
+
+        KI_TEST::CommitAllGitFiles( aRepo, wxS( "Import the ctrl-board project" ) );
+        return m_repoPath + wxS( "/" ) + CTRL_BOARD_PREFIX;
+    }
+
+
+    static std::vector<FILE_CHECKLIST_ENTRY> changeEntries( git_repository* aRepo, const wxString& aProjectPath )
+    {
+        KIGIT_COMMON       common( aRepo, aProjectPath );
+        KIGIT::ACTION_LOCK lock = common.LockAction();
+        return BuildGitChangeEntries( common, aProjectPath, false );
     }
 
 
@@ -514,7 +540,9 @@ BOOST_AUTO_TEST_CASE( FetchHeadMarksAtMostOneBranchToMerge )
         BOOST_REQUIRE( clearUpstreamConfig( repo, wxT( "master" ) ) );
 
         GIT_PULL_HANDLER handler( &common );
-        BOOST_REQUIRE_MESSAGE( handler.PerformFetch(), handler.GetErrorString() );
+        const bool       fetched = handler.PerformFetch();
+
+        BOOST_REQUIRE_MESSAGE( fetched, handler.GetErrorString() );
 
         MARKED marked = collect( repo );
         BOOST_CHECK_EQUAL( marked.total, 3 );
@@ -527,13 +555,42 @@ BOOST_AUTO_TEST_CASE( FetchHeadMarksAtMostOneBranchToMerge )
         BOOST_REQUIRE( setUpstreamConfig( repo, wxT( "master" ) ) );
 
         GIT_PULL_HANDLER handler( &common );
-        BOOST_REQUIRE_MESSAGE( handler.PerformFetch(), handler.GetErrorString() );
+        const bool       fetched = handler.PerformFetch();
+
+        BOOST_REQUIRE_MESSAGE( fetched, handler.GetErrorString() );
 
         MARKED marked = collect( repo );
         BOOST_CHECK_EQUAL( marked.total, 3 );
         BOOST_REQUIRE_EQUAL( marked.names.size(), 1u );
         BOOST_CHECK_EQUAL( marked.names[0], "refs/heads/master" );
     }
+}
+
+
+// libgit2 reads a missing drive path as an SCP address on host "C", so the fetch must name the path, not a server
+BOOST_AUTO_TEST_CASE( FetchFromMissingDrivePathNamesThePath )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    const wxString missing = wxS( "C:\\Users\\nobody\\team-lib.git" );
+    git_remote*    remote = nullptr;
+
+    BOOST_REQUIRE_EQUAL( git_remote_create( &remote, repo, "origin", missing.utf8_str() ), GIT_OK );
+    git_remote_free( remote );
+
+    KIGIT_COMMON     common( repo, repoPath() );
+    GIT_PULL_HANDLER handler( &common );
+
+    BOOST_REQUIRE( !handler.PerformFetch() );
+
+    // Each read pops the error, and MSVC builds the message before it tests the condition
+    const wxString error = handler.GetErrorString();
+
+    BOOST_CHECK_MESSAGE( error.Contains( wxS( "There is no repository at " ) + missing ), error );
 }
 
 
@@ -631,6 +688,44 @@ BOOST_AUTO_TEST_CASE( PushProgressStopsWhenTheOperationIsCancelled )
     git_oid remoteHead;
     BOOST_REQUIRE_EQUAL( git_reference_name_to_id( &remoteHead, bare, "refs/heads/master" ), GIT_OK );
     BOOST_CHECK( !git_oid_equal( &remoteHead, &local ) );
+}
+
+
+// A deletion sends no objects, so only the negotiation can stop it when the lease no longer holds
+BOOST_AUTO_TEST_CASE( PushRefsKeepsARefWhoseLeaseIsStale )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    BOOST_REQUIRE( addOrigin( repo ) );
+
+    git_oid stale = createCommit( repo, wxT( "stale.txt" ), wxT( "stale\n" ), wxT( "Never pushed" ) );
+
+    git_remote* remote = nullptr;
+    BOOST_REQUIRE_EQUAL( git_remote_lookup( &remote, repo, "origin" ), GIT_OK );
+    KIGIT::GitRemotePtr remotePtr( remote );
+
+    GIT_REF_UPDATE deletion;
+    deletion.remoteRef = wxS( "refs/heads/master" );
+    deletion.leased = true;
+    deletion.expectedOld = wxString::FromUTF8( git_oid_tostr_s( &stale ) );
+
+    KIGIT_COMMON                common( repo );
+    GIT_PUSH_HANDLER            handler( &common );
+    KIGIT::REMOTE_TRANSPORT     transport( &handler, remote );
+    std::vector<GIT_REF_RESULT> results;
+
+    BOOST_CHECK( transport.PushRefs( { deletion }, results ) == RefPushResult::LeaseBroken );
+
+    git_repository* bare = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_open( &bare, remotePath().ToUTF8().data() ), GIT_OK );
+    KIGIT::GitRepositoryPtr barePtr( bare );
+
+    git_oid remoteHead;
+    BOOST_CHECK_EQUAL( git_reference_name_to_id( &remoteHead, bare, "refs/heads/master" ), GIT_OK );
 }
 
 
@@ -939,7 +1034,8 @@ BOOST_AUTO_TEST_CASE( Push_ReportsNonFastForwardWhenRemoteIsAhead )
 // A refusal the client-side check let through arrives only on the per-reference callback. A
 // read-only refs directory provokes one, which directory permissions cannot do on Windows.
 #ifndef __WINDOWS__
-BOOST_AUTO_TEST_CASE( Push_ReportsErrorWhenRemoteRefusesTheUpdate )
+BOOST_AUTO_TEST_CASE( Push_ReportsErrorWhenRemoteRefusesTheUpdate,
+                      *boost::unit_test::precondition( KI_TEST::WriteBitsBind ) )
 {
     BOOST_TEST_REQUIRE( ready() );
 
@@ -953,10 +1049,6 @@ BOOST_AUTO_TEST_CASE( Push_ReportsErrorWhenRemoteRefusesTheUpdate )
                         + wxT( "heads" );
 
     BOOST_REQUIRE( wxFileName::DirExists( headsDir ) );
-
-    // Directory permissions do not bind root, so there the refusal cannot be staged.
-    if( geteuid() == 0 )
-        return;
 
     // Put the permissions back however the test ends, or the fixture cannot remove its directory.
     struct WRITABLE_AGAIN
@@ -1201,6 +1293,143 @@ BOOST_AUTO_TEST_CASE( PerformPull_FastForwardRollsBackWhenBranchCannotMove )
 }
 
 
+// A teammate's commit left on disk under the old HEAD reads as the user's own edit, and the next check-in commits it
+BOOST_AUTO_TEST_CASE( CheckoutCommitUndoesTheTreeWhenHeadCannotMove )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    git_oid before;
+    BOOST_REQUIRE_EQUAL( git_reference_name_to_id( &before, repo, "HEAD" ), GIT_OK );
+
+    const git_oid incoming =
+            createDetachedCommit( repo, before, CAMPAIGN_SCH, campaignFile( CAMPAIGN_SCH ), "Teammate's sheet" );
+
+    const wxString headLock = repoPath() + wxS( "/.git/HEAD.lock" );
+    {
+        wxFFile lock( headLock, wxT( "wb" ) );
+        BOOST_TEST_REQUIRE( lock.IsOpened() );
+    }
+
+    BOOST_CHECK_NE( GetGitBackend()->CheckoutCommit( repo, git_oid_tostr_s( &incoming ), "" ), GIT_OK );
+    wxRemoveFile( headLock );
+
+    git_status_options opts;
+    git_status_options_init( &opts, GIT_STATUS_OPTIONS_VERSION );
+    opts.show = GIT_STATUS_SHOW_INDEX_AND_WORKDIR;
+    opts.flags = GIT_STATUS_OPT_INCLUDE_UNTRACKED;
+
+    git_status_list* list = nullptr;
+    BOOST_REQUIRE_EQUAL( git_status_list_new( &list, repo, &opts ), GIT_OK );
+    KIGIT::GitStatusListPtr listPtr( list );
+
+    BOOST_CHECK_EQUAL( git_status_list_entrycount( list ), 0u );
+    BOOST_CHECK( !wxFileName::FileExists( repoPath() + wxFileName::GetPathSeparator() + CAMPAIGN_SCH ) );
+}
+
+
+static const std::string LONG_PATHS = "[core]\n\tlongpaths = true\n";
+
+
+/// Attach a writable file in aDir above every other level and return its path
+static wxString attachSharedLevel( git_repository* aRepo, const wxString& aDir )
+{
+    const wxString app = aDir + wxFileName::GetPathSeparator() + wxS( "kicad-longpaths.gitconfig" );
+
+    std::ofstream( app.fn_str(), std::ios::binary ) << LONG_PATHS;
+
+    git_config* config = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_config( &config, aRepo ), GIT_OK );
+    KIGIT::GitConfigPtr configPtr( config );
+
+    BOOST_REQUIRE_EQUAL( git_config_add_file_ondisk( config, app.utf8_str(), GIT_CONFIG_LEVEL_APP, aRepo, 0 ), GIT_OK );
+    return app;
+}
+
+
+// A level attached above the repository's own config is shared by every repository, so a setting stays out of it
+BOOST_AUTO_TEST_CASE( SetConfigStringWritesTheRepositorysOwnConfig )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    const wxString app = attachSharedLevel( repo, tempBase() );
+
+    BOOST_REQUIRE( GetGitBackend()->SetConfigString( repo, wxS( "kicad.copy" ), wxS( "acme-key" ) ) );
+
+    BOOST_CHECK( readBytes( app ) == LONG_PATHS );
+    BOOST_CHECK( readBytes( repoPath() + wxS( "/.git/config" ) ).find( "acme-key" ) != std::string::npos );
+}
+
+
+// Set Author names the author of this repository's commits, never of every repository the shared level reaches
+BOOST_AUTO_TEST_CASE( SetUserConfigWritesTheRepositorysOwnConfig )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    const wxString app = attachSharedLevel( repo, tempBase() );
+
+    BOOST_REQUIRE( GetGitBackend()->SetUserConfig( repo, wxS( "Ada Author" ), wxS( "ada@kicad.example" ) ) );
+
+    BOOST_CHECK( readBytes( app ) == LONG_PATHS );
+    BOOST_CHECK( readBytes( repoPath() + wxS( "/.git/config" ) ).find( "ada@kicad.example" ) != std::string::npos );
+}
+
+
+// libgit2 writes to the highest level that takes writes, so the long path level must take none
+BOOST_AUTO_TEST_CASE( LongPathsLevelLeavesWritesToTheRepositorysOwnConfig )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+    KIGIT::GitRepositoryPtr repoPtr( repo );
+
+    BOOST_REQUIRE_EQUAL( KIGIT::PROJECT_GIT_UTILS::AddLongPathsLevel( repo ), GIT_OK );
+
+    git_config* config = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_config( &config, repo ), GIT_OK );
+    KIGIT::GitConfigPtr configPtr( config );
+
+    git_config* snapshot = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_config_snapshot( &snapshot, repo ), GIT_OK );
+    KIGIT::GitConfigPtr snapshotPtr( snapshot );
+
+    int allowed = 0;
+    int snapshotAllowed = 0;
+
+    BOOST_CHECK_EQUAL( git_config_get_bool( &allowed, config, "core.longpaths" ), GIT_OK );
+    BOOST_CHECK_EQUAL( git_config_get_bool( &snapshotAllowed, snapshot, "core.longpaths" ), GIT_OK );
+    BOOST_CHECK( allowed && snapshotAllowed );
+
+    git_remote* remote = nullptr;
+    BOOST_REQUIRE_EQUAL( git_remote_create( &remote, repo, "origin", remotePath().utf8_str() ), GIT_OK );
+    KIGIT::GitRemotePtr remotePtr( remote );
+
+    BOOST_REQUIRE_EQUAL( git_config_set_string( config, "kicad.copy", "acme-key" ), GIT_OK );
+
+    git_strarray remotes = {};
+    BOOST_REQUIRE_EQUAL( git_remote_list( &remotes, repo ), GIT_OK );
+    KIGIT::GitStrArrayPtr remotesPtr( &remotes );
+    BOOST_CHECK_EQUAL( remotes.count, 1u );
+
+    const std::string own = readBytes( repoPath() + wxS( "/.git/config" ) );
+
+    BOOST_CHECK( own.find( "[remote \"origin\"]" ) != std::string::npos );
+    BOOST_CHECK( own.find( "acme-key" ) != std::string::npos );
+}
+
+
 // An untracked directory where the incoming commit wants a file blocks the checkout, and the
 // rollback must not take the directory with it.
 BOOST_AUTO_TEST_CASE( PerformPull_RollbackKeepsAnUntrackedDirectoryItCannotIdentify )
@@ -1330,7 +1559,7 @@ BOOST_AUTO_TEST_CASE( PerformPull_ExplainsWhenActionLockHeld )
     KIGIT_COMMON     common( repo );
     GIT_PULL_HANDLER handler( &common );
 
-    std::unique_lock<std::mutex> held = common.LockAction();
+    KIGIT::ACTION_LOCK held = common.LockAction();
 
     PullResult result = std::async( std::launch::async,
                                     [&handler]()
@@ -2295,6 +2524,55 @@ BOOST_AUTO_TEST_CASE( GetFileStatusMatchesPathspecLiterally )
 }
 
 
+#ifndef __WINDOWS__
+// A file swapped for a symlink is a change the commit pane has to list
+BOOST_AUTO_TEST_CASE( GetFileStatusReportsTypeChangeAsModified )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    git_repository* repo = openRepo();
+    BOOST_TEST_REQUIRE( repo );
+
+    createCommit( repo, wxT( "board.txt" ), wxT( "committed\n" ), wxT( "Add board" ) );
+
+    wxString workDir = wxString::FromUTF8( git_repository_workdir( repo ) );
+    wxString board = workDir + wxT( "board.txt" );
+
+    BOOST_REQUIRE( wxRemoveFile( board ) );
+    BOOST_REQUIRE_EQUAL( symlink( "file.txt", board.fn_str() ), 0 );
+
+    KIGIT_COMMON       common( repo );
+    GIT_STATUS_HANDLER handler( &common );
+
+    std::map<wxString, FileStatus> status = handler.GetFileStatus( wxEmptyString, true );
+    auto it = std::find_if( status.begin(), status.end(),
+                            []( const auto& aEntry ) { return aEntry.first.EndsWith( wxT( "/board.txt" ) ); } );
+
+    BOOST_REQUIRE( it != status.end() );
+    BOOST_CHECK( it->second.gitStatus & GIT_STATUS_WT_TYPECHANGE );
+    BOOST_CHECK( it->second.status == KIGIT_COMMON::GIT_STATUS::GIT_STATUS_MODIFIED );
+
+    // A staged type change on a file since deleted still commits as a deletion
+    git_index* index = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_index( &index, repo ), 0 );
+    BOOST_REQUIRE_EQUAL( git_index_add_bypath( index, "board.txt" ), 0 );
+    BOOST_REQUIRE_EQUAL( git_index_write( index ), 0 );
+    git_index_free( index );
+    BOOST_REQUIRE( wxRemoveFile( board ) );
+
+    status = handler.GetFileStatus( wxEmptyString, true );
+    it = std::find_if( status.begin(), status.end(),
+                       []( const auto& aEntry ) { return aEntry.first.EndsWith( wxT( "/board.txt" ) ); } );
+
+    BOOST_REQUIRE( it != status.end() );
+    BOOST_CHECK( it->second.gitStatus & GIT_STATUS_INDEX_TYPECHANGE );
+    BOOST_CHECK( it->second.status == KIGIT_COMMON::GIT_STATUS::GIT_STATUS_DELETED );
+
+    git_repository_free( repo );
+}
+#endif
+
+
 // The panel can only say the remote moved on if the session can tell.
 BOOST_AUTO_TEST_CASE( UpstreamStatusSeesTheRemoteMoveOn )
 {
@@ -2482,7 +2760,7 @@ BOOST_AUTO_TEST_CASE( BusyOperationDoesNotConsumeAnotherCancellation )
         tokenA->store( true );
 
         // A is holding the action lock, so B cannot start.
-        std::unique_lock<std::mutex> heldByA = common.LockAction();
+        KIGIT::ACTION_LOCK heldByA = common.LockAction();
 
         GIT_PUSH_HANDLER           pushB( &common );
         KIGIT_COMMON::CANCEL_TOKEN tokenB = pushB.CancelToken();
@@ -2578,6 +2856,191 @@ BOOST_AUTO_TEST_CASE( Clone_CancelFromProgressReporterStopsTheClone )
         common.SetRepo( nullptr );
     }
 }
+
+
+// A clone from a local path transfers nothing, so only its checkout can see a cancel
+BOOST_AUTO_TEST_CASE( Clone_CancelStopsALocalPathCheckout )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    wxString dest = tempBase() + wxFileName::GetPathSeparator() + wxT( "clone_local_cancelled" );
+
+    KIGIT_COMMON      common( nullptr );
+    GIT_CLONE_HANDLER handler( &common );
+
+    handler.SetRemote( remotePath() );
+    handler.SetClonePath( dest );
+
+    auto                   reporter = std::make_unique<CLONE_CANCEL_REPORTER>();
+    CLONE_CANCEL_REPORTER* watcher = reporter.get();
+
+    handler.SetProgressReporter( std::move( reporter ) );
+
+    bool cloned = handler.PerformClone();
+
+    BOOST_REQUIRE_MESSAGE( watcher->Ticks() > 0, "the checkout must report progress at least once" );
+    BOOST_CHECK_MESSAGE( !cloned, "a local clone cancelled during its checkout must not report success" );
+    BOOST_CHECK_MESSAGE( !wxDirExists( dest ), "a cancelled local clone must not leave a directory" );
+
+    if( common.GetRepo() )
+    {
+        git_repository_free( common.GetRepo() );
+        common.SetRepo( nullptr );
+    }
+}
+
+
+#ifdef __WINDOWS__
+// Folders of 48 characters that put the deep member well past 260 once the clone's own folder is added
+static const std::string DEEP_FOLDERS = "edcba";
+static const char*       DEEP_MEMBER = "R_0402_1005Metric.kicad_mod";
+
+
+/// Commit the footprint fixture at the top of aRepo, or under the deep folders when aDeep
+static git_oid commitDeepMember( git_repository* aRepo, const git_oid* aParent, bool aDeep, const char* aRef )
+{
+    const std::string footprint = readBytes( wxString::FromUTF8( KI_TEST::GetTestDataRootDir() )
+                                             + wxS( "libraries/Resistor_SMD.pretty/R_0402_1005Metric.kicad_mod" ) );
+
+    git_oid blob;
+    BOOST_REQUIRE_EQUAL( git_blob_create_from_buffer( &blob, aRepo, footprint.data(), footprint.size() ), GIT_OK );
+
+    auto wrap = [&]( const std::string& aName, git_filemode_t aMode, const git_oid& aChild )
+    {
+        git_treebuilder* builder = nullptr;
+        BOOST_REQUIRE_EQUAL( git_treebuilder_new( &builder, aRepo, nullptr ), GIT_OK );
+        BOOST_REQUIRE_EQUAL( git_treebuilder_insert( nullptr, builder, aName.c_str(), &aChild, aMode ), GIT_OK );
+
+        git_oid out;
+        BOOST_REQUIRE_EQUAL( git_treebuilder_write( &out, builder ), GIT_OK );
+        git_treebuilder_free( builder );
+        return out;
+    };
+
+    git_oid root = wrap( DEEP_MEMBER, GIT_FILEMODE_BLOB, blob );
+
+    for( size_t i = 0; aDeep && i < DEEP_FOLDERS.size(); ++i )
+        root = wrap( std::string( 48, DEEP_FOLDERS[DEEP_FOLDERS.size() - 1 - i] ), GIT_FILEMODE_TREE, root );
+
+    git_tree* rootTree = nullptr;
+    BOOST_REQUIRE_EQUAL( git_tree_lookup( &rootTree, aRepo, &root ), GIT_OK );
+    KIGIT::GitTreePtr treePtr( rootTree );
+
+    git_signature* sig = nullptr;
+    BOOST_REQUIRE_EQUAL( git_signature_now( &sig, TEST_AUTHOR_NAME, TEST_AUTHOR_EMAIL ), GIT_OK );
+
+    git_commit* parent = nullptr;
+
+    if( aParent )
+        BOOST_REQUIRE_EQUAL( git_commit_lookup( &parent, aRepo, aParent ), GIT_OK );
+
+    const git_commit* parents[1] = { parent };
+    git_oid           commit;
+    BOOST_REQUIRE_EQUAL( git_commit_create( &commit, aRepo, aRef, sig, sig, nullptr, "deep member", rootTree,
+                                            parent ? 1 : 0, parents ),
+                         GIT_OK );
+    git_commit_free( parent );
+    git_signature_free( sig );
+    return commit;
+}
+
+
+/// Whether the deep member exists under aClone, by a path that needs no long path support from the process
+static bool deepMemberExists( const wxString& aClone )
+{
+    std::wstring path = L"\\\\?\\" + aClone.ToStdWstring();
+
+    for( char folder : DEEP_FOLDERS )
+        path += L"\\" + std::wstring( 48, static_cast<wchar_t>( folder ) );
+
+    path += L"\\" + wxString( DEEP_MEMBER ).ToStdWstring();
+    return std::filesystem::exists( path );
+}
+
+
+// A library member deeper than MAX_PATH must check out once the clone allows long paths
+BOOST_AUTO_TEST_CASE( CloneWithLongMemberPath )
+{
+    const wxString bareName = tempBase() + wxFileName::GetPathSeparator() + wxT( "long_remote.git" );
+
+    git_repository* bare = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_init( &bare, bareName.ToUTF8().data(), 1 ), GIT_OK );
+    KIGIT::GitRepositoryPtr barePtr( bare );
+
+    commitDeepMember( bare, nullptr, true, "refs/heads/master" );
+    BOOST_REQUIRE_EQUAL( git_repository_set_head( bare, "refs/heads/master" ), GIT_OK );
+
+    wxString dest = tempBase() + wxFileName::GetPathSeparator() + wxT( "clone_long" );
+
+    KIGIT_COMMON      common( nullptr );
+    GIT_CLONE_HANDLER handler( &common );
+
+    handler.SetRemote( bareName );
+    handler.SetClonePath( dest );
+
+    BOOST_CHECK_MESSAGE( handler.PerformClone(), "a clone whose member path passes MAX_PATH must succeed" );
+    BOOST_CHECK_MESSAGE( deepMemberExists( dest ), "the deep member must be on disk after the clone" );
+
+    if( common.GetRepo() )
+    {
+        git_repository_free( common.GetRepo() );
+        common.SetRepo( nullptr );
+    }
+}
+
+
+// A copy cloned before long paths were allowed must still update to a commit with a deep member
+BOOST_AUTO_TEST_CASE( OpenedCloneChecksOutLongMemberPath )
+{
+    const wxString bareName = tempBase() + wxFileName::GetPathSeparator() + wxT( "short_remote.git" );
+
+    git_repository* bare = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_init( &bare, bareName.ToUTF8().data(), 1 ), GIT_OK );
+    KIGIT::GitRepositoryPtr barePtr( bare );
+
+    git_oid first = commitDeepMember( bare, nullptr, false, "refs/heads/master" );
+    BOOST_REQUIRE_EQUAL( git_repository_set_head( bare, "refs/heads/master" ), GIT_OK );
+
+    wxString dest = tempBase() + wxFileName::GetPathSeparator() + wxT( "clone_old" );
+
+    {
+        KIGIT_COMMON      common( nullptr );
+        GIT_CLONE_HANDLER handler( &common );
+
+        handler.SetRemote( bareName );
+        handler.SetClonePath( dest );
+        BOOST_REQUIRE( handler.PerformClone() );
+
+        git_config* config = nullptr;
+        BOOST_REQUIRE_EQUAL( git_repository_config( &config, common.GetRepo() ), GIT_OK );
+        KIGIT::GitConfigPtr configPtr( config );
+
+        // The copy as an older build made it
+        git_config_delete_entry( config, "core.longpaths" );
+
+        git_oid second = commitDeepMember( common.GetRepo(), &first, true, nullptr );
+
+        git_repository_free( common.GetRepo() );
+        common.SetRepo( nullptr );
+
+        git_repository* opened = GetGitBackend()->OpenRepositoryAt( dest.utf8_string() );
+        BOOST_REQUIRE( opened );
+        KIGIT::GitRepositoryPtr openedPtr( opened );
+
+        BOOST_CHECK_EQUAL( GetGitBackend()->CheckoutCommit( opened, git_oid_tostr_s( &second ), "" ), GIT_OK );
+        BOOST_CHECK_MESSAGE( deepMemberExists( dest ), "the deep member must be on disk after the checkout" );
+
+        // Opening a user's repository must not edit its own config
+        git_config* own = nullptr;
+        BOOST_REQUIRE_EQUAL( git_config_open_ondisk( &own, ( dest + wxS( "\\.git\\config" ) ).utf8_str() ), GIT_OK );
+        KIGIT::GitConfigPtr ownPtr( own );
+
+        int allowed = 0;
+        BOOST_CHECK_MESSAGE( git_config_get_bool( &allowed, own, "core.longpaths" ) == GIT_ENOTFOUND,
+                             "opening a copy must leave core.longpaths out of its own config" );
+    }
+}
+#endif
 
 
 // Cancel pressed while the task is still queued must stop it before any network work.
@@ -2682,6 +3145,35 @@ BOOST_AUTO_TEST_CASE( Amend_MessageOnlyRewritesHeadKeepsTree )
     git_commit_free( commitAfter );
     git_reference_free( headRefAfter );
     git_repository_free( repo );
+}
+
+
+// A branch lock held for a moment must not fail an amend that is allowed to wait, as it does not fail a commit
+BOOST_AUTO_TEST_CASE( Amend_RetriesWhileBranchLockHeld )
+{
+    BOOST_TEST_REQUIRE( ready() );
+
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+    BOOST_TEST_REQUIRE( repo );
+
+    wxString refLock = repoPath() + wxS( "/.git/refs/heads/master.lock" );
+    KI_TEST::WriteGitFile( repoPath(), wxT( ".git/refs/heads/master.lock" ), "locked\n" );
+
+    std::thread releaser(
+            [&refLock]()
+            {
+                std::this_thread::sleep_for( std::chrono::milliseconds( 300 ) );
+                wxRemoveFile( refLock );
+            } );
+
+    GIT_COMMIT_HANDLER handler( repo.get() );
+    handler.SetLockRetry( std::chrono::milliseconds( 5000 ) );
+
+    CommitResult result = handler.PerformAmend( {}, wxT( "Amended late" ), TEST_AUTHOR_NAME, TEST_AUTHOR_EMAIL );
+    releaser.join();
+    wxRemoveFile( refLock );
+
+    BOOST_CHECK_EQUAL( static_cast<int>( result ), static_cast<int>( CommitResult::Success ) );
 }
 
 
@@ -3159,7 +3651,7 @@ BOOST_AUTO_TEST_CASE( ProjectGitCommon_ReleaseDefersFreeWhileActionMutexHeld )
     std::thread worker(
             [&]()
             {
-                std::unique_lock<std::mutex> lock = common->LockAction();
+                KIGIT::ACTION_LOCK lock = common->LockAction();
                 lockHeld.set_value();
                 allowUnlock.get_future().wait();
             } );
@@ -3289,9 +3781,9 @@ BOOST_AUTO_TEST_CASE( BuildGitChangeEntries_KeepsTrackedAndStagedTransientFiles 
 
     auto checkEntries = [&repo, &expected]( const wxString& aProjectPath )
     {
-        KIGIT_COMMON                 common( repo.get(), aProjectPath );
-        std::unique_lock<std::mutex> lock = common.LockAction();
-        std::set<wxString>           paths;
+        KIGIT_COMMON       common( repo.get(), aProjectPath );
+        KIGIT::ACTION_LOCK lock = common.LockAction();
+        std::set<wxString> paths;
 
         for( const FILE_CHECKLIST_ENTRY& entry : BuildGitChangeEntries( common, aProjectPath, false ) )
             paths.insert( entry.path );
@@ -3306,6 +3798,151 @@ BOOST_AUTO_TEST_CASE( BuildGitChangeEntries_KeepsTrackedAndStagedTransientFiles 
     BOOST_REQUIRE_EQUAL( symlink( projectPath.utf8_str(), alias.utf8_str() ), 0 );
     checkEntries( alias );
 #endif
+}
+
+
+// Git reports a nested repository as one directory entry, never as the files inside it
+BOOST_AUTO_TEST_CASE( BuildGitChangeEntries_HidesLocalHistoryRepository )
+{
+    BOOST_REQUIRE( ready() );
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+    BOOST_REQUIRE( repo );
+    useEmptyGlobalIgnore( repo.get() );
+
+    const wxString projectPath = commitCtrlBoard( repo.get() );
+    LOCAL_HISTORY  history;
+
+    const wxString projectFile = CTRL_BOARD_PREFIX + CAMPAIGN_PRO;
+    KI_TEST::WriteGitFile( repoPath(), projectFile,
+                           replaced( campaignFile( CAMPAIGN_PRO ), "\"text_variables\": {}",
+                                     "\"text_variables\": { \"STAGE\": \"local\" }" ) );
+
+    auto checkHidden = [&]( const char* aState )
+    {
+        wxArrayString paths;
+
+        for( const FILE_CHECKLIST_ENTRY& entry : changeEntries( repo.get(), projectPath ) )
+            paths.Add( entry.path );
+
+        BOOST_CHECK_MESSAGE( paths.size() == 1 && paths[0] == projectFile,
+                             aState << " local history listing is " << wxJoin( paths, ',' ) );
+    };
+
+    BOOST_REQUIRE( history.Init( projectPath ) );
+    BOOST_REQUIRE( wxDirExists( projectPath + wxS( ".history/.git" ) ) );
+    checkHidden( "Unborn" );
+
+    BOOST_REQUIRE( history.CommitFullProjectSnapshot( projectPath, wxS( "Snapshot" ) ) );
+    checkHidden( "Snapshotted" );
+}
+
+
+BOOST_AUTO_TEST_CASE( CommitStopsTrackingCommittedLocalHistory )
+{
+    BOOST_REQUIRE( ready() );
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+    BOOST_REQUIRE( repo );
+    useEmptyGlobalIgnore( repo.get() );
+
+    const wxString projectPath = commitCtrlBoard( repo.get() );
+    const wxString historyPath = CTRL_BOARD_PREFIX + wxS( ".history" );
+    LOCAL_HISTORY  history;
+
+    BOOST_REQUIRE( history.CommitFullProjectSnapshot( projectPath, wxS( "Snapshot" ) ) );
+    KI_TEST::CommitGitFile( repo.get(), historyPath, wxS( "Commit local history as a gitlink" ) );
+
+    std::vector<FILE_CHECKLIST_ENTRY> entries = changeEntries( repo.get(), projectPath );
+    BOOST_REQUIRE_EQUAL( entries.size(), 1u );
+    BOOST_CHECK_EQUAL( entries[0].path, historyPath );
+    BOOST_CHECK_EQUAL( entries[0].status, wxS( "Stop Tracking" ) );
+    BOOST_CHECK( entries[0].checked );
+
+    GIT_COMMIT_HANDLER handler( repo.get() );
+    BOOST_REQUIRE( handler.PerformCommit( { historyPath }, wxS( "Stop tracking local history" ), TEST_AUTHOR_NAME,
+                                          TEST_AUTHOR_EMAIL )
+                   == CommitResult::Success );
+
+    git_index* rawIndex = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_index( &rawIndex, repo.get() ), GIT_OK );
+    KIGIT::GitIndexPtr index( rawIndex );
+    BOOST_CHECK( git_index_get_bypath( index.get(), historyPath.utf8_str(), 0 ) == nullptr );
+    BOOST_CHECK( wxDirExists( projectPath + wxS( ".history/.git" ) ) );
+    BOOST_CHECK( changeEntries( repo.get(), projectPath ).empty() );
+}
+
+
+// A registered submodule is project content, even when its name matches a transient pattern
+BOOST_AUTO_TEST_CASE( RealSubmoduleIsNeverStopTracked )
+{
+    BOOST_REQUIRE( ready() );
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+    BOOST_REQUIRE( repo );
+    useEmptyGlobalIgnore( repo.get() );
+
+    const wxString projectPath = commitCtrlBoard( repo.get() );
+    const std::vector<wxString>          subPaths = { CTRL_BOARD_PREFIX + wxS( "lib/sub" ),
+                                                      CTRL_BOARD_PREFIX + wxS( "lib/parts-backups" ) };
+    std::vector<KIGIT::GitRepositoryPtr> subs;
+    std::string                          modules;
+
+    for( const wxString& subPath : subPaths )
+    {
+        const wxString subRoot = repoPath() + wxS( "/" ) + subPath;
+        subs.push_back( KI_TEST::InitGitRepository( subRoot, "master", TEST_AUTHOR_NAME, TEST_AUTHOR_EMAIL ) );
+        KI_TEST::WriteGitFile( subRoot, CAMPAIGN_SCH, campaignFile( CAMPAIGN_SCH ) );
+        KI_TEST::CommitGitFile( subs.back().get(), CAMPAIGN_SCH, wxS( "Add the shared sheet" ) );
+
+        const std::string path = subPath.utf8_string();
+        modules += "[submodule \"" + path + "\"]\n\tpath = " + path + "\n\turl = ../" + path + ".git\n";
+    }
+
+    KI_TEST::WriteGitFile( repoPath(), wxS( ".gitmodules" ), modules );
+
+    {
+        git_index* rawIndex = nullptr;
+        BOOST_REQUIRE_EQUAL( git_repository_index( &rawIndex, repo.get() ), GIT_OK );
+        KIGIT::GitIndexPtr index( rawIndex );
+        BOOST_REQUIRE_EQUAL( git_index_add_bypath( index.get(), ".gitmodules" ), GIT_OK );
+
+        for( const wxString& subPath : subPaths )
+            BOOST_REQUIRE_EQUAL( git_index_add_bypath( index.get(), subPath.utf8_str() ), GIT_OK );
+
+        BOOST_REQUIRE_EQUAL( git_index_write( index.get() ), GIT_OK );
+    }
+
+    KI_TEST::CommitGitIndex( repo.get(), wxS( "Add the submodules" ) );
+
+    // A new submodule commit makes the parent commit record a new gitlink, not leave the old one alone
+    std::vector<git_oid> subHeads;
+
+    for( size_t ii = 0; ii < subPaths.size(); ++ii )
+    {
+        KI_TEST::WriteGitFile( repoPath() + wxS( "/" ) + subPaths[ii], CAMPAIGN_SCH, sheetRevision( "4" ) );
+        subHeads.push_back( KI_TEST::CommitGitFile( subs[ii].get(), CAMPAIGN_SCH, wxS( "Bump the sheet" ) ) );
+    }
+
+    std::vector<FILE_CHECKLIST_ENTRY> entries = changeEntries( repo.get(), projectPath );
+    BOOST_REQUIRE_EQUAL( entries.size(), subPaths.size() );
+
+    for( const FILE_CHECKLIST_ENTRY& entry : entries )
+        BOOST_CHECK_MESSAGE( entry.status == wxS( "Modified" ), entry.path << " reads " << entry.status );
+
+    GIT_COMMIT_HANDLER handler( repo.get() );
+    BOOST_REQUIRE(
+            handler.PerformCommit( subPaths, wxS( "Commit the submodules" ), TEST_AUTHOR_NAME, TEST_AUTHOR_EMAIL )
+            == CommitResult::Success );
+
+    git_index* rawIndex = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_index( &rawIndex, repo.get() ), GIT_OK );
+    KIGIT::GitIndexPtr index( rawIndex );
+
+    for( size_t ii = 0; ii < subPaths.size(); ++ii )
+    {
+        const git_index_entry* entry = git_index_get_bypath( index.get(), subPaths[ii].utf8_str(), 0 );
+        BOOST_REQUIRE_MESSAGE( entry, subPaths[ii] << " was dropped from the index" );
+        BOOST_CHECK_EQUAL( entry->mode, GIT_FILEMODE_COMMIT );
+        BOOST_CHECK( git_oid_equal( &entry->id, &subHeads[ii] ) );
+    }
 }
 
 
@@ -3457,8 +4094,8 @@ BOOST_AUTO_TEST_CASE( MergeConflictRoundTrip )
 #ifndef __WINDOWS__
     // A failure after the checkout, injected here by making the branch ref unwritable, must
     // roll the working files back automatically. The operation required a clean tree, so the
-    // rollback is lossless by construction. Directory permissions do not bind root.
-    if( geteuid() != 0 )
+    // rollback is lossless by construction.
+    if( KI_TEST::WriteBitsBind( {} ) )
     {
         // The ref update writes a lock file next to the ref and renames it into place, so the
         // way to make it fail is denying writes on the containing directory.
@@ -4832,6 +5469,61 @@ BOOST_AUTO_TEST_CASE( WriteTreeToDir_LeavesIndexUntouched )
         wxFileName::Rmdir( dest, wxPATH_RMDIR_RECURSIVE );
 
     git_repository_free( repo );
+}
+
+
+BOOST_AUTO_TEST_CASE( GetCurrentBranchNameDecodesUtf8InAnyLocale )
+{
+    BOOST_TEST_REQUIRE( ready() );
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+
+    const char* name = "r\xc3\xa9view";
+    git_object* head = nullptr;
+    BOOST_REQUIRE_EQUAL( git_revparse_single( &head, repo.get(), "HEAD" ), GIT_OK );
+    KIGIT::GitObjectPtr headPtr( head );
+
+    git_reference* branch = nullptr;
+    BOOST_REQUIRE_EQUAL( git_branch_create( &branch, repo.get(), name, (git_commit*) head, 0 ), GIT_OK );
+    KIGIT::GitReferencePtr branchPtr( branch );
+    BOOST_REQUIRE_EQUAL( git_repository_set_head( repo.get(), git_reference_name( branch ) ), GIT_OK );
+
+    // The C locale cannot decode the name, which only an explicit UTF-8 decode survives
+    const std::string locale = setlocale( LC_CTYPE, nullptr );
+    setlocale( LC_CTYPE, "C" );
+    const wxString current = KIGIT_COMMON( repo.get() ).GetCurrentBranchName();
+    setlocale( LC_CTYPE, locale.c_str() );
+
+    BOOST_CHECK( current == wxString::FromUTF8( name ) );
+}
+
+
+BOOST_AUTO_TEST_CASE( GetRemoteNameKeepsAConfiguredRemoteWithoutItsTrackingRef )
+{
+    BOOST_TEST_REQUIRE( ready() );
+    KIGIT::GitRepositoryPtr repo( openRepo() );
+
+    for( const char* name : { "origin", "team" } )
+    {
+        git_remote* remote = nullptr;
+        BOOST_REQUIRE_EQUAL( git_remote_create( &remote, repo.get(), name, remotePath().ToUTF8().data() ), GIT_OK );
+        git_remote_free( remote );
+    }
+
+    git_reference* head = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_head( &head, repo.get() ), GIT_OK );
+    KIGIT::GitReferencePtr headPtr( head );
+    const std::string      branch = git_reference_shorthand( head );
+
+    git_config* config = nullptr;
+    BOOST_REQUIRE_EQUAL( git_repository_config( &config, repo.get() ), GIT_OK );
+    std::unique_ptr<git_config, decltype( &git_config_free )> configPtr( config, &git_config_free );
+    BOOST_REQUIRE_EQUAL( git_config_set_string( config, ( "branch." + branch + ".remote" ).c_str(), "team" ), GIT_OK );
+    BOOST_REQUIRE_EQUAL(
+            git_config_set_string( config, ( "branch." + branch + ".merge" ).c_str(), git_reference_name( head ) ),
+            GIT_OK );
+
+    // No refs/remotes/team/<branch>, as after a prune
+    BOOST_CHECK( KIGIT_COMMON( repo.get() ).GetRemoteNameOrDefault() == wxS( "team" ) );
 }
 
 

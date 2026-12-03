@@ -30,6 +30,7 @@
 #include <mutex>
 
 #include <pgm_base.h>
+#include <libraries/library_preload_gate.h>
 #include <toolkit/toolkit_types.h>
 
 class BACKGROUND_JOBS_MONITOR;
@@ -211,7 +212,7 @@ protected:
 
     std::shared_ptr<BACKGROUND_JOB> m_libraryPreloadBackgroundJob;
     std::future<void>               m_libraryPreloadReturn;
-    std::atomic_bool                m_libraryPreloadInProgress;
+    LIBRARY_PRELOAD_GATE            m_libraryPreloadGate;
     std::atomic_bool                m_libraryPreloadAbort;
 
     std::vector<KISTATUSBAR*>       m_libraryLoadStatusBars;

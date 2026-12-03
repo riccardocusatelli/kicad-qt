@@ -79,7 +79,7 @@ void LEGACY_NETLIST_READER::LoadNetlist()
 
         if( state >= 3 ) // Pad descriptions are read here.
         {
-            KI_ASSERT( component != nullptr );
+            KI_CHECK2( component != nullptr, continue );
 
             loadNet( line, component );
             state--;
@@ -218,7 +218,7 @@ void LEGACY_NETLIST_READER::loadFootprintFilters()
     {
         if( strncasecmp( line, "$endlist", 8 ) == 0 )   // end of list for the current component
         {
-            KI_ASSERT( component != nullptr );
+            KI_CHECK2( component != nullptr, continue );
             component->SetFootprintFilters( filters );
             component = nullptr;
             filters.Clear();

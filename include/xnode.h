@@ -91,7 +91,7 @@ public:
 
     void AddAttribute( wxXmlAttribute* aAttr ) override
     {
-        KI_ASSERT_MSG( dynamic_cast<XATTR*>( aAttr ), "use XATTR instead of wxXmlAttribute!" );
+        KI_CHECK_RET( dynamic_cast<XATTR*>( aAttr ), "use XATTR instead of wxXmlAttribute!" );
         return wxXmlNode::AddAttribute( aAttr );
     }
 

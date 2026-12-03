@@ -251,10 +251,25 @@ public:
             if( chain.size() < 2 )
                 continue;
 
-            std::sort( chain.begin(), chain.end(),
-                    [] ( const std::shared_ptr<CN_ANCHOR>& a, const std::shared_ptr<CN_ANCHOR>& b )
+            // Group by cluster in first-seen order; cluster addresses would vary the edges run to run
+            std::vector<const CN_CLUSTER*> clusterOrder;
+
+            for( const std::shared_ptr<CN_ANCHOR>& anchor : chain )
+            {
+                if( std::ranges::find( clusterOrder, anchor->GetCluster().get() ) == clusterOrder.end() )
+                    clusterOrder.push_back( anchor->GetCluster().get() );
+            }
+
+            auto clusterRank =
+                    [&]( const std::shared_ptr<CN_ANCHOR>& aAnchor )
                     {
-                        return a->GetCluster().get() < b->GetCluster().get();
+                        return std::ranges::find( clusterOrder, aAnchor->GetCluster().get() ) - clusterOrder.begin();
+                    };
+
+            std::stable_sort( chain.begin(), chain.end(),
+                    [&]( const std::shared_ptr<CN_ANCHOR>& a, const std::shared_ptr<CN_ANCHOR>& b )
+                    {
+                        return clusterRank( a ) < clusterRank( b );
                     } );
 
             for( unsigned int j = 1; j < chain.size(); j++ )
@@ -365,7 +380,9 @@ void RN_NET::OptimizeRNEdges()
                         {
                             SEG::ecoord dist_sq = ( pt - aPos ).SquaredEuclideanNorm();
 
-                            if( dist_sq < closest_dist_sq )
+                            // Connected items come in pointer order, so break ties on the point
+                            if( dist_sq < closest_dist_sq
+                                    || ( closest_item && dist_sq == closest_dist_sq && pt < closest_pt ) )
                             {
                                 closest_pt = pt;
                                 closest_item = zoneLayer;
@@ -456,13 +473,34 @@ void RN_NET::OptimizeRNEdges()
             }
         }
 
+        // Connected items come in pointer order, so equal distances fall back to the zone islands
+        auto islandKey =
+                []( CN_ITEM* aItem )
+                {
+                    CN_ZONE_LAYER* zoneLayer = static_cast<CN_ZONE_LAYER*>( aItem );
+                    return std::make_tuple( zoneLayer->Parent()->m_Uuid, zoneLayer->Layer(),
+                                            zoneLayer->SubpolyIndex() );
+                };
+
         std::sort( pairsToTest.begin(), pairsToTest.end(),
-                   []( const DIST_PAIR& dp_a, const DIST_PAIR& dp_b )
+                   [&]( const DIST_PAIR& dp_a, const DIST_PAIR& dp_b )
                    {
-                       return dp_a.dist_sq < dp_b.dist_sq;
+                       if( dp_a.dist_sq != dp_b.dist_sq )
+                           return dp_a.dist_sq < dp_b.dist_sq;
+
+                       return std::make_tuple( islandKey( connectedItemsA[dp_a.idA] ),
+                                               islandKey( connectedItemsB[dp_a.idB] ) )
+                              < std::make_tuple( islandKey( connectedItemsA[dp_b.idA] ),
+                                                 islandKey( connectedItemsB[dp_b.idB] ) );
                    } );
 
         const int c_polyPairsLimit = 3;
+
+        SEG::ecoord    best_dist_sq = VECTOR2I::ECOORD_MAX;
+        VECTOR2I       bestPtA;
+        VECTOR2I       bestPtB;
+        CN_ZONE_LAYER* bestZoneLayerA = nullptr;
+        CN_ZONE_LAYER* bestZoneLayerB = nullptr;
 
         for( size_t i = 0; i < pairsToTest.size() && i < c_polyPairsLimit; i++ )
         {
@@ -480,11 +518,26 @@ void RN_NET::OptimizeRNEdges()
             VECTOR2I ptA;
             VECTOR2I ptB;
 
-            if( shapeA.ClosestSegmentsFast( shapeB, ptA, ptB ) )
+            if( !shapeA.ClosestSegmentsFast( shapeB, ptA, ptB ) )
+                continue;
+
+            // The pairs are sorted by island centres, not by gap, so a later pair can be closer
+            SEG::ecoord dist_sq = ( ptB - ptA ).SquaredEuclideanNorm();
+
+            if( dist_sq < best_dist_sq )
             {
-                setOptimizedATo( std::make_shared<CN_ANCHOR>( ptA, zoneLayerA ) );
-                setOptimizedBTo( std::make_shared<CN_ANCHOR>( ptB, zoneLayerB ) );
+                best_dist_sq = dist_sq;
+                bestPtA = ptA;
+                bestPtB = ptB;
+                bestZoneLayerA = zoneLayerA;
+                bestZoneLayerB = zoneLayerB;
             }
+        }
+
+        if( bestZoneLayerA )
+        {
+            setOptimizedATo( std::make_shared<CN_ANCHOR>( bestPtA, bestZoneLayerA ) );
+            setOptimizedBTo( std::make_shared<CN_ANCHOR>( bestPtB, bestZoneLayerB ) );
         }
     };
 

@@ -302,7 +302,7 @@ void FOOTPRINT_VIEWER_FRAME::setupUIConditions()
     ACTION_MANAGER*       mgr = m_toolManager->GetActionManager();
     PCB_EDITOR_CONDITIONS cond( this );
 
-    KI_ASSERT( mgr );
+    KI_CHECK2( mgr, return );
 
     auto addToBoardCond =
             [this]( const SELECTION& )

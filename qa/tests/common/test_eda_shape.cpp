@@ -26,6 +26,7 @@
 #include <tool/point_editor_behavior.h>
 #include <qa_utils/geometry/geometry.h> // For KI_TEST::IsVecWithinTol
 #include <geometry/shape_arc.h> // For SHAPE_ARC::DefaultAccuracyForPCB()
+#include <geometry/shape_ellipse.h>
 #include <geometry/shape_line_chain.h>
 #include <geometry/shape_segment.h>
 #include <render_settings.h>
@@ -40,6 +41,8 @@ public:
     EDA_SHAPE_MOCK( SHAPE_T aShapeType ) : EDA_SHAPE( aShapeType, 0, FILL_T::NO_FILL ){};
 
     void Mirror( const SEG& aAxis ) { mirror( aAxis ); }
+
+    void Flip( const VECTOR2I& aCentre, FLIP_DIRECTION aFlipDirection ) { flip( aCentre, aFlipDirection ); }
 
     BOX2I BBox() const { return getBoundingBox(); }
 };
@@ -422,6 +425,47 @@ BOOST_AUTO_TEST_CASE( EllipseArcIsOpenCurve )
 }
 
 
+BOOST_AUTO_TEST_CASE( EllipseArcEndingTangentsFollowBody )
+{
+    auto checkCase = []( const std::string& aCaseName, int aMajorRadius, int aMinorRadius, double aRotation,
+                         double aStartAngle, double aEndAngle )
+    {
+        BOOST_TEST_INFO_SCOPE( aCaseName );
+
+        EDA_SHAPE_MOCK arc( SHAPE_T::ELLIPSE_ARC );
+        arc.SetEllipseCenter( VECTOR2I( 0, 0 ) );
+        arc.SetEllipseMajorRadius( aMajorRadius );
+        arc.SetEllipseMinorRadius( aMinorRadius );
+        arc.SetEllipseRotation( EDA_ANGLE( aRotation, DEGREES_T ) );
+        arc.SetEllipseStartAngle( EDA_ANGLE( aStartAngle, DEGREES_T ) );
+        arc.SetEllipseEndAngle( EDA_ANGLE( aEndAngle, DEGREES_T ) );
+
+        const SHAPE_ELLIPSE ellipse( arc.GetEllipseCenter(), arc.GetEllipseMajorRadius(), arc.GetEllipseMinorRadius(),
+                                     arc.GetEllipseRotation(), arc.GetEllipseStartAngle(), arc.GetEllipseEndAngle() );
+
+        // The polyline the body is drawn from
+        const SHAPE_LINE_CHAIN body = ellipse.ConvertToPolyline( 1 );
+
+        // An ending faces away from the body, so the start one runs back along it
+        const EDA_ANGLE bodyStart( body.CPoint( 0 ) - body.CPoint( 1 ) );
+        const EDA_ANGLE bodyEnd( body.CPoint( -1 ) - body.CPoint( -2 ) );
+
+        EDA_ANGLE startTangent;
+        EDA_ANGLE endTangent;
+
+        arc.GetEndingTangents( startTangent, endTangent, 0 );
+
+        BOOST_CHECK_SMALL( ( startTangent - bodyStart ).Normalize180().AsDegrees(), 0.5 );
+        BOOST_CHECK_SMALL( ( endTangent - bodyEnd ).Normalize180().AsDegrees(), 0.5 );
+    };
+
+    checkCase( "endpoints on the axes", 20000000, 5000000, 0.0, 0.0, 90.0 );
+    checkCase( "across a quadrant", 20000000, 5000000, 0.0, 45.0, 135.0 );
+    checkCase( "rotated ellipse", 10000000, 5000000, 30.0, 20.0, 100.0 );
+    checkCase( "end angle below the start", 10000000, 10000000, 0.0, 90.0, 0.0 );
+}
+
+
 BOOST_AUTO_TEST_CASE( EllipsePerimeterForCircleCase )
 {
     // An ellipse with MajorRadius == MinorRadius is a circle.
@@ -536,6 +580,44 @@ BOOST_AUTO_TEST_CASE( OpenArrowBezierTangentsUseDepth )
 
     checkAngleInRange( startTangent, -180.0, -90.0 );
     checkAngleInRange( endTangent, 0.0, 90.0 );
+}
+
+
+// https://gitlab.com/kicad/code/kicad/-/issues/25866
+// Mirroring an arc swaps its start and end points to keep the arc direction, so the line endings
+// must be swapped with them.
+BOOST_AUTO_TEST_CASE( MirroredArcKeepsLineEndingOnSamePoint )
+{
+    auto makeArc =
+            []()
+            {
+                auto arc = std::make_unique<EDA_SHAPE_MOCK>( SHAPE_T::ARC );
+                arc->SetArcGeometry( { 1000, 0 }, { 707, 707 }, { 0, 1000 } );
+                arc->SetStartEndingStyle( LINE_ENDING_STYLE::ARROW );
+                return arc;
+            };
+
+    // The ending is on the arc point at (1000, 0) before mirroring
+    auto endingPoint =
+            []( const EDA_SHAPE_MOCK& aArc )
+            {
+                BOOST_REQUIRE( ( aArc.GetStartEndingStyle() == LINE_ENDING_STYLE::NONE )
+                               != ( aArc.GetEndEndingStyle() == LINE_ENDING_STYLE::NONE ) );
+
+                return aArc.GetStartEndingStyle() != LINE_ENDING_STYLE::NONE ? aArc.GetStart() : aArc.GetEnd();
+            };
+
+    std::unique_ptr<EDA_SHAPE_MOCK> flipped = makeArc();
+    flipped->Flip( { 0, 0 }, FLIP_DIRECTION::LEFT_RIGHT );
+    checkVectorEqual( endingPoint( *flipped ), { -1000, 0 } );
+
+    flipped = makeArc();
+    flipped->Flip( { 0, 0 }, FLIP_DIRECTION::TOP_BOTTOM );
+    checkVectorEqual( endingPoint( *flipped ), { 1000, 0 } );
+
+    std::unique_ptr<EDA_SHAPE_MOCK> mirrored = makeArc();
+    mirrored->Mirror( SEG( { 0, 0 }, { 0, 1000 } ) );
+    checkVectorEqual( endingPoint( *mirrored ), { -1000, 0 } );
 }
 
 

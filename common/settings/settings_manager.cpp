@@ -544,7 +544,7 @@ void SETTINGS_MANAGER::SaveColorSettings( COLOR_SETTINGS* aSettings, const std::
 
 wxString SETTINGS_MANAGER::GetPathForSettingsFile( JSON_SETTINGS* aSettings )
 {
-    KI_ASSERT( aSettings );
+    KI_CHECK( aSettings, wxEmptyString );
 
     switch( aSettings->GetLocation() )
     {
@@ -732,7 +732,7 @@ bool SETTINGS_MANAGER::MigrateFromPreviousVersion( const wxString& aSourcePath, 
 
 bool SETTINGS_MANAGER::GetPreviousVersionPaths( std::vector<wxString>* aPaths )
 {
-    KI_ASSERT( aPaths );
+    KI_CHECK( aPaths, false );
 
     aPaths->clear();
 
@@ -1117,7 +1117,12 @@ bool SETTINGS_MANAGER::LoadProject( const wxString& aFullPath, bool aSetActive, 
 
     wxString fn( path.GetName() );
 
-    PROJECT_LOCAL_SETTINGS* settings = new PROJECT_LOCAL_SETTINGS( m_projects[fullPath], fn );
+    BOARD_OPACITY_DEFAULTS opacityDefaults;
+
+    if( m_common_settings )
+        opacityDefaults = m_common_settings->m_BoardOpacityDefaults;
+
+    PROJECT_LOCAL_SETTINGS* settings = new PROJECT_LOCAL_SETTINGS( m_projects[fullPath], fn, opacityDefaults );
 
     if( aSetActive )
         settings = RegisterSettings( settings );
@@ -1323,6 +1328,20 @@ std::vector<wxString> SETTINGS_MANAGER::GetOpenProjects() const
 }
 
 
+bool SETTINGS_MANAGER::ProjectFileReplaced( PROJECT& aProject )
+{
+    bool loaded = aProject.GetProjectFile().LoadFromFile( aProject.GetProjectPath() );
+
+    if( !m_kiway || &aProject != &Prj() )
+        return loaded;
+
+    // Editors cache what they resolved from the settings, such as each net's netclass
+    m_kiway->ProjectSettingsReplaced();
+
+    return loaded;
+}
+
+
 bool SETTINGS_MANAGER::SaveProject( const wxString& aFullPath, PROJECT* aProject )
 {
     if( !aProject )
@@ -1349,7 +1368,11 @@ bool SETTINGS_MANAGER::SaveProject( const wxString& aFullPath, PROJECT* aProject
     // Project file is "real" data; report all save errors
     project->SaveToFile( projectPath );
 
-    return !project->LastSaveFailed();
+    if( project->LastSaveFailed() )
+        return false;
+
+    aProject->NotifyGitRefresh();
+    return true;
 }
 
 
