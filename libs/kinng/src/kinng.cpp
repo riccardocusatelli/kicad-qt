@@ -75,7 +75,7 @@ bool KINNG_REQUEST_SERVER::Start()
 
 void KINNG_REQUEST_SERVER::Stop()
 {
-    wxCHECK_RET( s_endpointOfThisThread != this,
+    KI_CHECK_RET( s_endpointOfThisThread != this,
                  wxS( "KINNG_REQUEST_SERVER joins its listener, so it must not be stopped, nor destroyed, from "
                       "the callback" ) );
 
@@ -110,13 +110,13 @@ void KINNG_REQUEST_SERVER::listenThread()
 
     s_endpointOfThisThread = this;
 
-    wxLogTrace( TraceNng, wxS( "KINNG_REQUEST_SERVER starting" ) );
+    KI_LOG_TRACE( TraceNng, wxS( "KINNG_REQUEST_SERVER starting" ) );
 
     retCode = nng_rep0_open( &socket );
 
     if( retCode != 0 )
     {
-        wxLogTrace( TraceNng,
+        KI_LOG_TRACE( TraceNng,
                     wxString::Format( wxS( "Got error code %d from nng_rep0_open!" ), retCode ) );
         return;
     }
@@ -128,7 +128,7 @@ void KINNG_REQUEST_SERVER::listenThread()
 
     if( retCode != 0 )
     {
-        wxLogTrace( TraceNng,
+        KI_LOG_TRACE( TraceNng,
                     wxString::Format( wxS( "Got error code %d from nng_listener_create!" ),
                                       retCode ) );
         nng_close( socket );
@@ -143,14 +143,14 @@ void KINNG_REQUEST_SERVER::listenThread()
 
     if( retCode != 0 )
     {
-        wxLogTrace( TraceNng,
+        KI_LOG_TRACE( TraceNng,
                     wxString::Format( wxS( "Got error code %d from nng_listener_start!" ),
                                       retCode ) );
         nng_close( socket );
         return;
     }
 
-    wxLogTrace( TraceNng, wxS( "KINNG_REQUEST_SERVER listener has started" ) );
+    KI_LOG_TRACE( TraceNng, wxS( "KINNG_REQUEST_SERVER listener has started" ) );
 
     while( !m_shutdown.load() )
     {
@@ -164,7 +164,7 @@ void KINNG_REQUEST_SERVER::listenThread()
 
         if( retCode != 0 )
         {
-            wxLogTrace( TraceNng, wxString::Format( wxS( "Got error code %d from nng_recv!" ), retCode ) );
+            KI_LOG_TRACE( TraceNng, wxString::Format( wxS( "Got error code %d from nng_recv!" ), retCode ) );
             break;
         }
 
@@ -185,7 +185,7 @@ void KINNG_REQUEST_SERVER::listenThread()
 
         if( retCode != 0 )
         {
-            wxLogTrace( TraceNng,
+            KI_LOG_TRACE( TraceNng,
                         wxString::Format( wxS( "Got error code %d from nng_send!" ), retCode ) );
         }
 
@@ -193,7 +193,7 @@ void KINNG_REQUEST_SERVER::listenThread()
         m_hasReply = false;
     }
 
-    wxLogTrace( TraceNng, wxS( "KINNG_REQUEST_SERVER shutting down" ) );
+    KI_LOG_TRACE( TraceNng, wxS( "KINNG_REQUEST_SERVER shutting down" ) );
 
     nng_close( socket );
 }
@@ -273,7 +273,7 @@ bool KINNG_REQUEST_CLIENT::Start()
 
     if( retCode != 0 )
     {
-        wxLogTrace( TraceNng,
+        KI_LOG_TRACE( TraceNng,
                     wxString::Format( wxS( "Got error code %d from nng_req0_open!" ), retCode ) );
         return false;
     }
@@ -296,7 +296,7 @@ bool KINNG_REQUEST_CLIENT::Start()
 
     if( retCode != 0 )
     {
-        wxLogTrace( TraceNng,
+        KI_LOG_TRACE( TraceNng,
                     wxString::Format( wxS( "Got error code %d from nng_dial!" ), retCode ) );
         nng_close( m_impl->socket );
         return false;
@@ -316,7 +316,7 @@ bool KINNG_REQUEST_CLIENT::Start()
 void KINNG_REQUEST_CLIENT::Stop()
 {
     // Before the lock, which a Stop on another thread holds while it joins this reaper
-    wxCHECK_RET( s_endpointOfThisThread != this,
+    KI_CHECK_RET( s_endpointOfThisThread != this,
                  wxS( "KINNG_REQUEST_CLIENT joins its reaper, so it must not be stopped, nor destroyed, from an "
                       "ON_COMPLETE" ) );
 

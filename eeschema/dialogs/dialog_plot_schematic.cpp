@@ -117,7 +117,7 @@ bool DIALOG_PLOT_SCHEMATIC::TransferDataToWindow()
     if( !m_job )
     {
         EESCHEMA_SETTINGS* cfg = dynamic_cast<EESCHEMA_SETTINGS*>( Kiface().KifaceSettings() );
-        wxCHECK( cfg, false );
+        KI_CHECK( cfg, false );
 
         if( m_lineWidthCtrl->GetValue().IsEmpty() && cfg )
         {

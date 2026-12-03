@@ -224,7 +224,7 @@ wxString PATHS::GetStockDataPath( bool aRespectRunFromBuildDir )
         if( path.IsEmpty() )
             path = getWindowsKiCadRoot();
 #else
-        wxASSERT_MSG( !path.IsEmpty(), wxString::Format( wxT( "Could not find build root directory above %s" ),
+        KI_ASSERT_MSG( !path.IsEmpty(), wxString::Format( wxT( "Could not find build root directory above %s" ),
                                                          GetExecutablePath() ) );
 #endif
     }

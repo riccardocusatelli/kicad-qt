@@ -63,7 +63,7 @@ bool GERBVIEW_FRAME::Read_GERBER_File( const wxString& GERBER_FullFileName )
     }
 
     gerber = gerber_uptr.release();
-    wxCHECK( gerber != nullptr, false );
+    KI_CHECK( gerber != nullptr, false );
     images->AddGbrImage( gerber, layer );
 
     // Display errors list

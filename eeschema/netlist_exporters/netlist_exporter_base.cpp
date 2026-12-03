@@ -231,7 +231,7 @@ wxString NETLIST_EXPORTER_BASE::MakeCommandLine( const wxString& aFormatString, 
 SCH_SYMBOL* NETLIST_EXPORTER_BASE::findNextSymbol( EDA_ITEM* aItem, const SCH_SHEET_PATH& aSheetPath,
                                                    const EXPORT_EXCLUSION& aExcluded )
 {
-    wxCHECK( aItem, nullptr );
+    KI_CHECK( aItem, nullptr );
 
     wxString ref;
 
@@ -254,7 +254,7 @@ SCH_SYMBOL* NETLIST_EXPORTER_BASE::findNextSymbol( EDA_ITEM* aItem, const SCH_SH
 
     SCH_SCREEN* screen = aSheetPath.LastScreen();
 
-    wxCHECK( screen, nullptr );
+    KI_CHECK( screen, nullptr );
 
     auto it = screen->GetLibSymbols().find( symbol->GetSchSymbolLibraryName() );
 
@@ -470,7 +470,7 @@ const std::set<wxString>& NETLIST_EXPORTER_BASE::footprintPads( const wxString& 
 
     if( m_kiway && !aFootprintId.IsEmpty() )
     {
-        if( KIFACE* cvpcb = m_kiway->KiFACE( KIWAY::FACE_CVPCB ) )
+        if( KIFACE* cvpcb = m_kiway->KiFACE( KIWAY_FACES::FACE_CVPCB ) )
         {
             KIFACE_FOOTPRINT_PAD_NUMBERS_SERVICE::Type fetch =
                     GetKifaceService<KIFACE_FOOTPRINT_PAD_NUMBERS_SERVICE>( cvpcb );

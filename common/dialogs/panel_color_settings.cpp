@@ -313,7 +313,7 @@ void PANEL_COLOR_SETTINGS::ShowColorContextMenu( wxMouseEvent& aEvent, int aLaye
     {
         COLOR_SETTINGS* selected = themeAt( themeSel );
 
-        wxCHECK_RET( selected, wxT( "Invalid color theme selected" ) );
+        KI_CHECK_RET( selected, wxT( "Invalid color theme selected" ) );
 
         COLOR4D current  = m_currentSettings->GetColor( aLayer );
         COLOR4D saved    = selected->GetColor( aLayer );

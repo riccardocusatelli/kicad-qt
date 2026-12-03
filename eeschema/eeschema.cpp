@@ -444,7 +444,7 @@ static struct IFACE : public KIFACE_BASE, public UNITS_PROVIDER
 {
     // Of course all are virtual overloads, implementations of the KIFACE.
 
-    IFACE( const char* aName, KIWAY::FACE_T aType ) :
+    IFACE( const char* aName, KIWAY_FACES::FACE_T aType ) :
             KIFACE_BASE( aName, aType ),
             UNITS_PROVIDER( schIUScale, EDA_UNITS::MM )
     {}
@@ -772,7 +772,7 @@ private:
     std::unique_ptr<API_HANDLER_SCH>          m_openHandler;
     std::unique_ptr<API_HANDLER_SCH_LIBRARIES> m_apiHandlerSchLibs;
 
-} kiface( "eeschema", KIWAY::FACE_SCH );
+} kiface( "eeschema", KIWAY_FACES::FACE_SCH );
 
 
 int eeschemaMergeExport( int aKind, const wxString& aAncestor, const wxString& aOurs,
@@ -877,9 +877,9 @@ void IFACE::Reset()
 
 void IFACE::PreloadLibraries( KIWAY* aKiway )
 {
-    wxCHECK( aKiway, /* void */ );
+    KI_CHECK( aKiway, /* void */ );
 
-    if( !aKiway->IsLibraryPreloadWanted( KIWAY::FACE_SCH ) )
+    if( !aKiway->IsLibraryPreloadWanted( KIWAY_FACES::FACE_SCH ) )
         return;
 
     // A request while a preload runs makes it load again, so rows added since it started still load
@@ -914,7 +914,7 @@ void IFACE::PreloadLibraries( KIWAY* aKiway )
                         }
                         else
                         {
-                            wxLogTrace( traceLibraries,
+                            KI_LOG_TRACE( traceLibraries,
                                         "eeschema PreloadLibraries: aborted, skipping symbol processing" );
                         }
 
@@ -1127,7 +1127,7 @@ void IFACE::SaveFileAs( const wxString& aProjectBasePath, const wxString& aProje
     }
     else
     {
-        wxFAIL_MSG( wxS( "Unexpected filetype for Eeschema::SaveFileAs()" ) );
+        KI_FAIL_MSG( wxS( "Unexpected filetype for Eeschema::SaveFileAs()" ) );
     }
 }
 
@@ -1184,7 +1184,7 @@ void IFACE::closeSymbol( KICAD_API_SERVER* aServer )
 bool IFACE::HandleApiOpenDocument( const DOCUMENT_SPEC& aSpec,
                                    KICAD_API_SERVER* aServer, wxString* aError )
 {
-    wxCHECK( aServer, false );
+    KI_CHECK( aServer, false );
 
     if( aSpec.kind == DOCUMENT_SPEC::KIND::CREATE_KIND )
         return handleCreateSchematic( aSpec.path, aServer, aError );
@@ -1221,7 +1221,7 @@ bool IFACE::HandleApiOpenDocument( const DOCUMENT_SPEC& aSpec,
     if( !project )
     {
         if( !settingsManager.LoadProject( projectPath.GetFullPath(), true ) )
-            wxLogTrace( traceApi, "Warning: no project file found for %s", aSpec.path );
+            KI_LOG_TRACE( traceApi, "Warning: no project file found for %s", aSpec.path );
 
         project = settingsManager.GetProject( projectPath.GetFullPath() );
     }
@@ -1368,7 +1368,7 @@ bool IFACE::handleOpenSymbol( const wxString& aProjectPath, const wxString& aLib
 
     if( !settingsManager.LoadProject( projectPath.GetFullPath(), true ) )
     {
-        wxLogTrace( traceApi, "Warning: no project file found for %s", aProjectPath );
+        KI_LOG_TRACE( traceApi, "Warning: no project file found for %s", aProjectPath );
     }
 
     PROJECT* project = settingsManager.GetProject( projectPath.GetFullPath() );
@@ -1451,7 +1451,7 @@ bool IFACE::HandleApiRequest( const std::string& aRequest, std::string& aRespons
 
 bool IFACE::HandleApiCloseDocument( const DOCUMENT_SPEC& aSpec, KICAD_API_SERVER* aServer, wxString* aError )
 {
-    wxCHECK( aServer, false );
+    KI_CHECK( aServer, false );
 
     if( aSpec.kind == DOCUMENT_SPEC::KIND::LIBID_KIND )
     {
@@ -1503,7 +1503,7 @@ bool IFACE::HandleApiCloseDocument( const DOCUMENT_SPEC& aSpec, KICAD_API_SERVER
 
 void IFACE::RegisterLibraryHandlers( KICAD_API_SERVER* aServer )
 {
-    wxCHECK_RET( aServer, "no API server provided" );
+    KI_CHECK_RET( aServer, "no API server provided" );
 
     if( !m_apiHandlerSchLibs )
     {

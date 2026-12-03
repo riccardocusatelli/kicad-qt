@@ -2455,15 +2455,15 @@ void RENDER_3D_RAYTRACE_BASE::addModels( CONTAINER_3D& aDstContainer, const S3DM
                                          bool aSkipMaterialInformation, BOARD_ITEM* aBoardItem )
 {
     // Validate a3DModel pointers
-    wxCHECK2( a3DModel != nullptr, return );
+    KI_CHECK2( a3DModel != nullptr, return );
 
     if( a3DModel == nullptr )
         return;
 
-    wxCHECK2( a3DModel->m_Materials != nullptr, return );
-    wxCHECK2( a3DModel->m_Meshes != nullptr, return );
-    wxASSERT( a3DModel->m_MaterialsSize > 0 );
-    wxASSERT( a3DModel->m_MeshesSize > 0 );
+    KI_CHECK2( a3DModel->m_Materials != nullptr, return );
+    KI_CHECK2( a3DModel->m_Meshes != nullptr, return );
+    KI_ASSERT( a3DModel->m_MaterialsSize > 0 );
+    KI_ASSERT( a3DModel->m_MeshesSize > 0 );
 
     if( aFPOpacity > 1.0f )
         aFPOpacity = 1.0f;
@@ -2488,11 +2488,11 @@ void RENDER_3D_RAYTRACE_BASE::addModels( CONTAINER_3D& aDstContainer, const S3DM
             const SMESH& mesh = a3DModel->m_Meshes[mesh_i];
 
             // Validate the mesh pointers
-            wxCHECK2( mesh.m_Positions != nullptr, continue );
-            wxCHECK2( mesh.m_FaceIdx != nullptr, continue );
-            wxCHECK2( mesh.m_Normals != nullptr, continue );
-            wxASSERT( mesh.m_FaceIdxSize > 0 );
-            wxASSERT( ( mesh.m_FaceIdxSize % 3 ) == 0 );
+            KI_CHECK2( mesh.m_Positions != nullptr, continue );
+            KI_CHECK2( mesh.m_FaceIdx != nullptr, continue );
+            KI_CHECK2( mesh.m_Normals != nullptr, continue );
+            KI_ASSERT( mesh.m_FaceIdxSize > 0 );
+            KI_ASSERT( ( mesh.m_FaceIdxSize % 3 ) == 0 );
 
 
             if( ( mesh.m_Positions != nullptr ) && ( mesh.m_Normals != nullptr )
@@ -2518,9 +2518,9 @@ void RENDER_3D_RAYTRACE_BASE::addModels( CONTAINER_3D& aDstContainer, const S3DM
                     const unsigned int idx1 = mesh.m_FaceIdx[faceIdx + 1];
                     const unsigned int idx2 = mesh.m_FaceIdx[faceIdx + 2];
 
-                    wxASSERT( idx0 < mesh.m_VertexSize );
-                    wxASSERT( idx1 < mesh.m_VertexSize );
-                    wxASSERT( idx2 < mesh.m_VertexSize );
+                    KI_ASSERT( idx0 < mesh.m_VertexSize );
+                    KI_ASSERT( idx1 < mesh.m_VertexSize );
+                    KI_ASSERT( idx2 < mesh.m_VertexSize );
 
                     if( IsTriangleInRange( mesh.m_FaceIdx, faceIdx, mesh.m_VertexSize ) )
                     {

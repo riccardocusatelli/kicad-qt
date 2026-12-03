@@ -90,7 +90,7 @@ public:
 
     void AddAttribute( wxXmlAttribute* aAttr ) override
     {
-        wxCHECK_RET( dynamic_cast<XATTR*>( aAttr ), "use XATTR instead of wxXmlAttribute!" );
+        KI_CHECK_RET( dynamic_cast<XATTR*>( aAttr ), "use XATTR instead of wxXmlAttribute!" );
         return wxXmlNode::AddAttribute( aAttr );
     }
 

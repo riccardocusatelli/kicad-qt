@@ -31,9 +31,9 @@ GENERATORS_MGR& GENERATORS_MGR::Instance()
 void GENERATORS_MGR::Register( const wxString& aTypeStr, const wxString& aName,
                                std::function<PCB_GENERATOR*( void )> aCreateFunc )
 {
-    wxASSERT( !aName.empty() );
-    wxASSERT( !aTypeStr.empty() );
-    wxCHECK2( aCreateFunc, return );
+    KI_ASSERT( !aName.empty() );
+    KI_ASSERT( !aTypeStr.empty() );
+    KI_CHECK2( aCreateFunc, return );
 
     ENTRY ent;
     ent.m_createFunc = aCreateFunc;

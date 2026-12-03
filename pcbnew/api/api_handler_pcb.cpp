@@ -238,7 +238,7 @@ API_HANDLER_PCB::API_HANDLER_PCB( std::shared_ptr<PCB_CONTEXT> aContext, PCB_EDI
 }
 
 
-bool API_HANDLER_PCB::processApiRequest( KIWAY::FACE_T aFace, const std::string& aRequest,
+bool API_HANDLER_PCB::processApiRequest( KIWAY_FACES::FACE_T aFace, const std::string& aRequest,
                                          std::string& aResponse )
 {
     KIWAY* kiway = pcbContext()->GetKiway();
@@ -2019,7 +2019,7 @@ HANDLER_RESULT<ForwardAnnotationResponse> API_HANDLER_PCB::handleUpdateBoardFrom
 
     std::string reply;
 
-    if( !processApiRequest( KIWAY::FACE_SCH, envelope.SerializeAsString(), reply ) )
+    if( !processApiRequest( KIWAY_FACES::FACE_SCH, envelope.SerializeAsString(), reply ) )
     {
         ApiResponseStatus e;
         e.set_status( ApiStatusCode::AS_NOT_READY );
@@ -2499,11 +2499,11 @@ HANDLER_RESULT<types::RunJobResponse> ExecuteBoardJob( PCB_CONTEXT* aContext, JO
     {
         response.set_status( types::JobStatus::JS_ERROR );
         response.set_message( "Internal error" );
-        wxCHECK_MSG( false, response, "context missing valid kiway in ExecuteBoardJob?" );
+        KI_CHECK_MSG( false, response, "context missing valid kiway in ExecuteBoardJob?" );
         return response;
     }
 
-    int exitCode = aContext->GetKiway()->ProcessJob( KIWAY::FACE_PCB, &aJob, &reporter );
+    int exitCode = aContext->GetKiway()->ProcessJob( KIWAY_FACES::FACE_PCB, &aJob, &reporter );
 
     for( const JOB_OUTPUT& output : aJob.GetOutputs() )
         response.add_output_path( output.m_outputPath.ToUTF8() );
@@ -3207,7 +3207,7 @@ API_HANDLER_PCB::handleRunBoardJobExportIdf( const HANDLER_CONTEXT<RunBoardJobEx
 HANDLER_RESULT<CrossProbeAnnounceResponse> API_HANDLER_PCB::handleCrossProbeAnnounce(
         const HANDLER_CONTEXT<CrossProbeAnnounce>& aCtx )
 {
-    wxLogTrace( traceApi, "Received announce from frame %d at %s",
+    KI_LOG_TRACE( traceApi, "Received announce from frame %d at %s",
                 aCtx.Request.frame_type(), aCtx.Request.socket_path() );
 
     CROSS_PROBE_CLIENT::RegisterPeer( static_cast<FRAME_T>( aCtx.Request.frame_type() ),
@@ -3252,10 +3252,10 @@ HANDLER_RESULT<SyncSelectionResponse> API_HANDLER_PCB::handleSyncSelection( cons
 
     if( settings.flash_selection )
     {
-        wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: flash enabled, items=%zu", items.size() );
+        KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: flash enabled, items=%zu", items.size() );
         if( items.empty() )
         {
-            wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: nothing to flash" );
+            KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: nothing to flash" );
         }
         else
         {
@@ -3266,7 +3266,7 @@ HANDLER_RESULT<SyncSelectionResponse> API_HANDLER_PCB::handleSyncSelection( cons
     }
     else
     {
-        wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: flash disabled" );
+        KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE) PCB: flash disabled" );
     }
 
     response.set_status( CPS_OK );

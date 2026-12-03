@@ -132,7 +132,7 @@ public:
         {
         case SIM_IDLE:    event = new wxCommandEvent( EVT_SIM_FINISHED ); break;
         case SIM_RUNNING: event = new wxCommandEvent( EVT_SIM_STARTED );  break;
-        default:          wxFAIL;                                         return;
+        default:          KI_FAIL();                                         return;
         }
 
         wxQueueEvent( m_parent, event );
@@ -161,7 +161,7 @@ SIMULATOR_FRAME::SIMULATOR_FRAME( KIWAY* aKiway, wxWindow* aParent ) :
         m_workbookModified( false )
 {
     m_schematicFrame = (SCH_EDIT_FRAME*) Kiway().Player( FRAME_SCH, false );
-    wxASSERT( m_schematicFrame );
+    KI_ASSERT( m_schematicFrame );
 
     // Give an icon
     wxIcon icon;
@@ -338,7 +338,7 @@ WINDOW_SETTINGS* SIMULATOR_FRAME::GetWindowSettings( APP_SETTINGS_BASE* aCfg )
     if( EESCHEMA_SETTINGS* cfg = GetAppSettings<EESCHEMA_SETTINGS>( "eeschema" ) )
         return &cfg->m_Simulator.window;
 
-    wxFAIL_MSG( wxT( "SIMULATOR not running with EESCHEMA_SETTINGS" ) );
+    KI_FAIL_MSG( wxT( "SIMULATOR not running with EESCHEMA_SETTINGS" ) );
     return &aCfg->m_Window;     // non-null fail-safe
 }
 
@@ -800,7 +800,7 @@ void SIMULATOR_FRAME::setupUIConditions()
     EDA_BASE_FRAME::setupUIConditions();
 
     ACTION_MANAGER*   mgr = m_toolManager->GetActionManager();
-    wxCHECK2( mgr, return );
+    KI_CHECK2( mgr, return );
 
     auto showGridCondition =
             [this]( const SELECTION& aSel )

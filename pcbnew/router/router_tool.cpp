@@ -630,7 +630,7 @@ bool ROUTER_TOOL::Init()
 
     PCB_EDIT_FRAME* frame = getEditFrame<PCB_EDIT_FRAME>();
 
-    wxCHECK( frame, false );
+    KI_CHECK( frame, false );
 
     auto& menu = m_menu->GetMenu();
     menu.SetUntranslatedTitle( _HKI( "Interactive Router" ) );
@@ -884,7 +884,7 @@ void ROUTER_TOOL::saveRouterDebugLog()
     wxFileName fname_log( logPath );
     mruPath = fname_log.GetPath();
     fname_log.SetExt( "log" );
-    wxLogTrace( wxT( "PNS" ), wxT( "save log to: %s" ), fname_log.GetFullPath() );
+    KI_LOG_TRACE( wxT( "PNS" ), wxT( "save log to: %s" ), fname_log.GetFullPath() );
 
     wxFileName fname_dump( fname_log );
     fname_dump.SetExt( "dump" );
@@ -938,7 +938,7 @@ void ROUTER_TOOL::saveRouterDebugLog()
         if( item->OfKind( PNS::ITEM::HOLE_T ) )
             continue;
 
-        wxCHECK2_MSG( item->Parent() != nullptr, continue, "removed an item with no parent uuid?" );
+        KI_CHECK2_MSG( item->Parent() != nullptr, continue, "removed an item with no parent uuid?" );
 
         if( item->Parent() )
             logData.m_RemovedItems.insert( item->Parent()->m_Uuid );
@@ -1209,7 +1209,7 @@ static VIATYPE getViaTypeFromFlags( int aFlags )
     case VIA_ACTION_FLAGS::MICROVIA:
         return VIATYPE::MICROVIA;
     default:
-        wxASSERT_MSG( false, wxT( "Unhandled via type" ) );
+        KI_ASSERT_MSG( false, wxT( "Unhandled via type" ) );
         return VIATYPE::THROUGH;
     }
 }
@@ -1440,7 +1440,7 @@ void ROUTER_TOOL::commitPendingViaStack()
 
 int ROUTER_TOOL::handleLayerSwitch( const TOOL_EVENT& aEvent, bool aForceVia )
 {
-    wxCHECK( m_router, 0 );
+    KI_CHECK( m_router, 0 );
 
     if( !IsToolActive() )
         return 0;
@@ -2130,7 +2130,7 @@ void ROUTER_TOOL::performRouting( VECTOR2D aStartPosition )
         else if( evt->IsUndoRedo() )
         {
             // We're in an UndoRedoBlock.  If we get here, something's broken.
-            wxFAIL;
+            KI_FAIL();
             break;
         }
         else if( evt->IsClick( BUT_RIGHT ) )
@@ -2962,7 +2962,7 @@ void ROUTER_TOOL::performDragging( int aMode )
         else if( evt->IsUndoRedo() )
         {
             // We're in an UndoRedoBlock.  If we get here, something's broken.
-            wxFAIL;
+            KI_FAIL();
             break;
         }
         else if( evt->Category() == TC_COMMAND )
@@ -3648,7 +3648,7 @@ int ROUTER_TOOL::InlineDrag( const TOOL_EVENT& aEvent )
         else if( evt->IsUndoRedo() )
         {
             // We're in an UndoRedoBlock.  If we get here, something's broken.
-            wxFAIL;
+            KI_FAIL();
             break;
         }
         else if( evt->Category() == TC_COMMAND )
@@ -3877,12 +3877,12 @@ void ROUTER_TOOL::UpdateMessagePanel()
 
         if( m_router->Mode() == PNS::ROUTER_MODE::PNS_MODE_ROUTE_DIFF_PAIR )
         {
-            wxASSERT( nets.size() >= 2 );
+            KI_ASSERT( nets.size() >= 2 );
 
             NETINFO_ITEM* netA = static_cast<NETINFO_ITEM*>( nets[0] );
             NETINFO_ITEM* netB = static_cast<NETINFO_ITEM*>( nets[1] );
-            wxCHECK2( netA, return );
-            wxCHECK2( netB, return );
+            KI_CHECK2( netA, return );
+            KI_CHECK2( netB, return );
 
             description = wxString::Format( _( "Routing Diff Pair: %s" ),
                                             netA->GetNetname() + wxT( ", " ) + netB->GetNetname() );
@@ -3969,7 +3969,7 @@ void ROUTER_TOOL::UpdateMessagePanel()
                                                   sizes.GetDiffPairGapSource() ) );
 
             const PNS::ITEM_SET& traces = m_router->Placer()->Traces();
-            wxASSERT( traces.Count() == 2 );
+            KI_ASSERT( traces.Count() == 2 );
 
             if( resolver->QueryConstraint( PNS::CONSTRAINT_TYPE::CT_MAX_UNCOUPLED, traces[0],
                                            traces[1], m_router->GetCurrentLayer(), &constraint ) )

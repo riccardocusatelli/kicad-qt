@@ -334,7 +334,7 @@ void LIB_TREE_MODEL_ADAPTER::RemoveGroup( bool aRecentGroup, bool aPlacedGroup )
 void LIB_TREE_MODEL_ADAPTER::RefillGroup( LIB_TREE_NODE_LIBRARY&                               aGroup,
                                           const std::function<void( LIB_TREE_NODE_LIBRARY& )>& aFill )
 {
-    wxCHECK( aGroup.m_IsExternalResultsGroup, /* void */ );
+    KI_CHECK( aGroup.m_IsExternalResultsGroup, /* void */ );
 
     // The selection may be a row about to be deleted; see UpdateSearchString
     m_widget->UnselectAll();
@@ -1177,12 +1177,12 @@ void LIB_TREE_MODEL_ADAPTER::FinishTreeInitialization()
 
     for( ; idx < m_columns.size() - 1; idx++ )
     {
-        wxCHECK2( m_colIdxMap.count( idx ), continue );
+        KI_CHECK2( m_colIdxMap.count( idx ), continue );
 
         col    = m_columns[idx];
         header = m_colIdxMap[idx];
 
-        wxCHECK2( m_colWidths.count( header ), continue );
+        KI_CHECK2( m_colWidths.count( header ), continue );
 
         col->SetWidth( m_colWidths[header] );
         totalWidth += col->GetWidth();
@@ -1202,7 +1202,7 @@ void LIB_TREE_MODEL_ADAPTER::RefreshTree()
     // user's scroll position (which re-attaching or deleting/re-inserting columns does).
     static int walk = 1;
 
-    wxCHECK( !m_columns.empty(), /* void */ );
+    KI_CHECK( !m_columns.empty(), /* void */ );
 
     // Only use the widths read back if they are non-zero.
     // GTK returns the displayed width of the column, which is not calculated immediately
@@ -1232,7 +1232,7 @@ void LIB_TREE_MODEL_ADAPTER::RefreshTree()
         if( colPtr == m_columns[0] || colPtr == nullptr )
             continue;
 
-        wxCHECK2( m_colWidths.count( colName ), continue );
+        KI_CHECK2( m_colWidths.count( colName ), continue );
 
         if( colName == first->first )
             m_redrawNudge[colName] = walk;
@@ -1296,7 +1296,7 @@ void LIB_TREE_MODEL_ADAPTER::GetValue( wxVariant& aVariant, const wxDataViewItem
     }
 
     LIB_TREE_NODE* node = ToNode( aItem );
-    wxCHECK( node, /* void */ );
+    KI_CHECK( node, /* void */ );
     wxString valueStr;
 
     switch( aCol )
@@ -1336,7 +1336,7 @@ bool LIB_TREE_MODEL_ADAPTER::GetAttr( const wxDataViewItem& aItem, unsigned int 
         return false;
 
     LIB_TREE_NODE* node = ToNode( aItem );
-    wxCHECK( node, false );
+    KI_CHECK( node, false );
 
     if( node->m_Unavailable )
     {

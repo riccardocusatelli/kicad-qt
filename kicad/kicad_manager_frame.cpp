@@ -569,7 +569,7 @@ void KICAD_MANAGER_FRAME::setupUIConditions()
 
     ACTION_MANAGER* manager = m_toolManager->GetActionManager();
 
-    wxCHECK2( manager, return );
+    KI_CHECK2( manager, return );
 
     auto activeProject =
             [this] ( const SELECTION& )
@@ -623,7 +623,7 @@ wxWindow* KICAD_MANAGER_FRAME::GetToolCanvas() const
 APP_SETTINGS_BASE* KICAD_MANAGER_FRAME::config() const
 {
     APP_SETTINGS_BASE* ret = PgmTop().PgmSettings();
-    wxCHECK( ret, nullptr );
+    KI_CHECK( ret, nullptr );
     return ret;
 }
 
@@ -631,7 +631,7 @@ APP_SETTINGS_BASE* KICAD_MANAGER_FRAME::config() const
 KICAD_SETTINGS* KICAD_MANAGER_FRAME::kicadSettings() const
 {
     KICAD_SETTINGS* ret = dynamic_cast<KICAD_SETTINGS*>( config() );
-    wxCHECK( ret, nullptr );
+    KI_CHECK( ret, nullptr );
     return ret;
 }
 
@@ -641,7 +641,7 @@ void KICAD_MANAGER_FRAME::PreloadAllLibraries()
     CallAfter(
             [&]()
             {
-                for( KIWAY::FACE_T face : { KIWAY::FACE_SCH, KIWAY::FACE_PCB } )
+                for( KIWAY_FACES::FACE_T face : { KIWAY_FACES::FACE_SCH, KIWAY_FACES::FACE_PCB } )
                 {
                     if( KIFACE* kiface = Kiway().KiFACE( face ) )
                         kiface->PreloadLibraries( &Kiway() );
@@ -967,8 +967,8 @@ bool KICAD_MANAGER_FRAME::CloseProject( bool aSave )
         return false;
 
     // Abort any in-progress background load, since the threads depend on the project not changing
-    KIFACE* schface = Kiway().KiFACE( KIWAY::FACE_SCH );
-    KIFACE* pcbface = Kiway().KiFACE( KIWAY::FACE_PCB );
+    KIFACE* schface = Kiway().KiFACE( KIWAY_FACES::FACE_SCH );
+    KIFACE* pcbface = Kiway().KiFACE( KIWAY_FACES::FACE_PCB );
 
     // Both preloads share the thread pool, so one waited out alone keeps the other's workers running
     for( bool block : { false, true } )
@@ -1243,7 +1243,7 @@ bool KICAD_MANAGER_FRAME::LoadProject( const wxFileName& aProjectFileName )
 
 void KICAD_MANAGER_FRAME::CreateNewProject( const wxFileName& aProjectFileName, bool aCreateStubFiles )
 {
-    wxCHECK_RET( aProjectFileName.DirExists() && aProjectFileName.IsDirWritable(),
+    KI_CHECK_RET( aProjectFileName.DirExists() && aProjectFileName.IsDirWritable(),
                  "Project folder must exist and be writable to create a new project." );
 
     // If the project is legacy, convert it
@@ -1537,7 +1537,7 @@ void KICAD_MANAGER_FRAME::LoadSettings( APP_SETTINGS_BASE* aCfg )
 
     auto settings = dynamic_cast<KICAD_SETTINGS*>( aCfg );
 
-    wxCHECK( settings, /*void*/ );
+    KI_CHECK( settings, /*void*/ );
 
     m_leftWinWidth = settings->m_LeftWinWidth;
     m_showHistoryPanel = settings->m_ShowHistoryPanel;
@@ -1551,7 +1551,7 @@ void KICAD_MANAGER_FRAME::SaveSettings( APP_SETTINGS_BASE* aCfg )
 
     KICAD_SETTINGS* settings = dynamic_cast<KICAD_SETTINGS*>( aCfg );
 
-    wxCHECK( settings, /*void*/ );
+    KI_CHECK( settings, /*void*/ );
 
     settings->m_LeftWinWidth = m_projectTreePane->GetSize().x;
     settings->m_ShowHistoryPanel = m_historyPane && m_auimgr.GetPane( m_historyPane ).IsShown();

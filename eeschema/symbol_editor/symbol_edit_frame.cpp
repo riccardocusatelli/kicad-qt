@@ -481,7 +481,7 @@ SYMBOL_EDIT_FRAME::~SYMBOL_EDIT_FRAME()
 
 void SYMBOL_EDIT_FRAME::LoadSettings( APP_SETTINGS_BASE* aCfg )
 {
-    wxCHECK_RET( m_settings, "Call to SYMBOL_EDIT_FRAME::LoadSettings with null m_settings" );
+    KI_CHECK_RET( m_settings, "Call to SYMBOL_EDIT_FRAME::LoadSettings with null m_settings" );
 
     SCH_BASE_FRAME::LoadSettings( GetSettings() );
 
@@ -495,7 +495,7 @@ void SYMBOL_EDIT_FRAME::LoadSettings( APP_SETTINGS_BASE* aCfg )
 
 void SYMBOL_EDIT_FRAME::SaveSettings( APP_SETTINGS_BASE* aCfg )
 {
-    wxCHECK_RET( m_settings, "Call to SYMBOL_EDIT_FRAME:SaveSettings with null m_settings" );
+    KI_CHECK_RET( m_settings, "Call to SYMBOL_EDIT_FRAME:SaveSettings with null m_settings" );
 
     GetGalDisplayOptions().m_axesEnabled = true;
 
@@ -610,7 +610,7 @@ void SYMBOL_EDIT_FRAME::setupUIConditions()
     ACTION_MANAGER*   mgr = m_toolManager->GetActionManager();
     EDITOR_CONDITIONS cond( this );
 
-    wxCHECK2( mgr, return );
+    KI_CHECK2( mgr, return );
 
 #define ENABLE( x ) ACTION_CONDITIONS().Enable( x )
 #define CHECK( x )  ACTION_CONDITIONS().Check( x )
@@ -849,7 +849,7 @@ void SYMBOL_EDIT_FRAME::setupUIConditions()
 
 void SYMBOL_EDIT_FRAME::onPluginAvailabilityChanged( wxCommandEvent& aEvt )
 {
-    wxLogTrace( traceApi, "Symbol editor frame: EDA_EVT_PLUGIN_AVAILABILITY_CHANGED" );
+    KI_LOG_TRACE( traceApi, "Symbol editor frame: EDA_EVT_PLUGIN_AVAILABILITY_CHANGED" );
     RecreateToolbars();
     ReCreateMenuBar();
     aEvt.Skip();
@@ -1270,7 +1270,7 @@ void SYMBOL_EDIT_FRAME::updateInfoBar()
 
 void SYMBOL_EDIT_FRAME::SetCurSymbol( LIB_SYMBOL* aSymbol, bool aUpdateZoom )
 {
-    wxCHECK( m_toolManager, /* void */ );
+    KI_CHECK( m_toolManager, /* void */ );
 
     m_toolManager->RunAction( ACTIONS::selectionClear );
     GetCanvas()->GetView()->Clear();
@@ -1315,7 +1315,7 @@ void SYMBOL_EDIT_FRAME::SetCurSymbol( LIB_SYMBOL* aSymbol, bool aUpdateZoom )
 
 LIB_SYMBOL_LIBRARY_MANAGER& SYMBOL_EDIT_FRAME::GetLibManager()
 {
-    wxASSERT( m_libMgr );
+    KI_ASSERT( m_libMgr );
     return *m_libMgr;
 }
 
@@ -1380,7 +1380,7 @@ void SYMBOL_EDIT_FRAME::OnModify()
 
 void SYMBOL_EDIT_FRAME::SetUnit( int aUnit )
 {
-    wxCHECK( aUnit > 0 && aUnit <= GetCurSymbol()->GetUnitCount(), /* void*/ );
+    KI_CHECK( aUnit > 0 && aUnit <= GetCurSymbol()->GetUnitCount(), /* void*/ );
 
     if( m_unit == aUnit )
         return;
@@ -1401,7 +1401,7 @@ void SYMBOL_EDIT_FRAME::SetUnit( int aUnit )
 
 void SYMBOL_EDIT_FRAME::SetBodyStyle( int aBodyStyle )
 {
-    wxCHECK( aBodyStyle > 0 && aBodyStyle <= GetCurSymbol()->GetBodyStyleCount(), /* void */ );
+    KI_CHECK( aBodyStyle > 0 && aBodyStyle <= GetCurSymbol()->GetBodyStyleCount(), /* void */ );
 
     if( m_bodyStyle == aBodyStyle )
         return;
@@ -1447,7 +1447,7 @@ wxString SYMBOL_EDIT_FRAME::AddLibraryFile( bool aCreateNew )
     LIBRARY_MANAGER&              manager = Pgm().GetLibraryManager();
     std::optional<LIBRARY_TABLE*> optTable = manager.Table( LIBRARY_TABLE_TYPE::SYMBOL, scope );
 
-    wxCHECK( optTable.has_value(), wxEmptyString );
+    KI_CHECK( optTable.has_value(), wxEmptyString );
     LIBRARY_TABLE* table = optTable.value();
 
     wxString libName = fn.GetName();
@@ -1496,7 +1496,7 @@ wxString SYMBOL_EDIT_FRAME::AddLibraryFile( bool aCreateNew )
 
     // Tables are reinitialized by m_libMgr->AddLibrary(). So reinit table reference.
     optTable = manager.Table( LIBRARY_TABLE_TYPE::SYMBOL, scope );
-    wxCHECK( optTable.has_value(), wxEmptyString );
+    KI_CHECK( optTable.has_value(), wxEmptyString );
     table = optTable.value();
 
     table->Save().map_error(
@@ -1550,7 +1550,7 @@ void SYMBOL_EDIT_FRAME::DdAddLibrary( wxString aLibFile )
     }
 
     std::optional<LIBRARY_TABLE*> optTable = manager.Table( LIBRARY_TABLE_TYPE::SYMBOL, LIBRARY_TABLE_SCOPE::PROJECT );
-    wxCHECK( optTable.has_value(), /* void */ );
+    KI_CHECK( optTable.has_value(), /* void */ );
     LIBRARY_TABLE* table = optTable.value();
     bool           success = true;
 
@@ -1635,7 +1635,7 @@ wxString SYMBOL_EDIT_FRAME::getTargetLib() const
 
 void SYMBOL_EDIT_FRAME::SyncLibraries( bool aShowProgress, bool aPreloadCancelled, const wxString& aForceRefresh )
 {
-    wxLogTrace( wxT( "KICAD_TABS_DBG" ),
+    KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ),
                 wxT( "SYMBOL_EDIT_FRAME::SyncLibraries enter (progress=%d, forceRefresh='%s')" ),
                 aShowProgress, aForceRefresh );
 
@@ -1644,7 +1644,7 @@ void SYMBOL_EDIT_FRAME::SyncLibraries( bool aShowProgress, bool aPreloadCancelle
     // loading libraries).  A re-entrant call would corrupt the library tree mid-rebuild.
     if( m_syncLibrariesInProgress )
     {
-        wxLogTrace( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries re-entrant; skipping" ) );
+        KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries re-entrant; skipping" ) );
         return;
     }
 
@@ -1716,7 +1716,7 @@ void SYMBOL_EDIT_FRAME::SyncLibraries( bool aShowProgress, bool aPreloadCancelle
                 GetLibTree()->Unselect();
         }
 
-        wxLogTrace( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries Regenerate" ) );
+        KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries Regenerate" ) );
         GetLibTree()->Regenerate( true );
 
         // Sync() collapsed the tree, so re-expand the libraries that were open before it.
@@ -1738,7 +1738,7 @@ void SYMBOL_EDIT_FRAME::SyncLibraries( bool aShowProgress, bool aPreloadCancelle
         }
     }
 
-    wxLogTrace( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries exit" ) );
+    KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::SyncLibraries exit" ) );
 }
 
 
@@ -2114,7 +2114,7 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
 {
     const std::string& payload = mail.GetPayload();
 
-    wxLogTrace( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::KiwayMailIn cmd=%d" ), (int) mail.Command() );
+    KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::KiwayMailIn cmd=%d" ), (int) mail.Command() );
 
     switch( mail.Command() )
     {
@@ -2212,7 +2212,7 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
 
     case MAIL_RELOAD_LIB:
     {
-        wxLogTrace( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::KiwayMailIn MAIL_RELOAD_LIB -> SyncLibraries" ) );
+        KI_LOG_TRACE( wxT( "KICAD_TABS_DBG" ), wxT( "SYMBOL_EDIT_FRAME::KiwayMailIn MAIL_RELOAD_LIB -> SyncLibraries" ) );
 
         // Untouched buffers hold the files as they were, and a pull may have changed them since
         m_staleLibraries.merge( m_libMgr->GetBufferedLibraries() );
@@ -2229,7 +2229,7 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
         SYMBOL_LIBRARY_ADAPTER* adapter = PROJECT_SCH::SymbolLibAdapter( &Prj() );
         LIB_SYMBOL* symbol = GetCurSymbol();
 
-        wxLogTrace( traceLibWatch, "Received refresh symbol request for %s", payload );
+        KI_LOG_TRACE( traceLibWatch, "Received refresh symbol request for %s", payload );
 
         if( !symbol )
             break;
@@ -2238,7 +2238,7 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
         // symbol in either state would delete the LIB_SYMBOL being edited by the dialog.
         if( !IsEnabled() || Kiway().HasBlockingDialog() )
         {
-            wxLogTrace( traceLibWatch, "Deferring symbol refresh; dialog is open on the symbol editor." );
+            KI_LOG_TRACE( traceLibWatch, "Deferring symbol refresh; dialog is open on the symbol editor." );
             break;
         }
         // Defensive backstop for refresh mail that did not originate from this frame's debounce
@@ -2247,7 +2247,7 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
         // and let the originating watcher retry.
         else if( !ToolStackIsEmpty() )
         {
-            wxLogTrace( traceLibWatch, "Deferring symbol refresh; an interactive tool is active." );
+            KI_LOG_TRACE( traceLibWatch, "Deferring symbol refresh; an interactive tool is active." );
             break;
         }
 
@@ -2261,12 +2261,12 @@ void SYMBOL_EDIT_FRAME::KiwayMailIn( KIWAY_MAIL_EVENT& mail )
 
         wxFileName changedLib( mail.GetPayload() );
 
-        wxLogTrace( traceLibWatch, "Received refresh symbol request for %s, current symbols is %s",
+        KI_LOG_TRACE( traceLibWatch, "Received refresh symbol request for %s, current symbols is %s",
                     changedLib.GetFullPath(), libfullname.GetFullPath() );
 
         if( changedLib == libfullname )
         {
-            wxLogTrace( traceLibWatch, "Refreshing library %s", libName );
+            KI_LOG_TRACE( traceLibWatch, "Refreshing library %s", libName );
 
             // Rebuilding the buffer would drop unsaved edits in every tab on the library
             m_staleLibraries.insert( libName );
@@ -2301,7 +2301,7 @@ void SYMBOL_EDIT_FRAME::SwitchCanvas( EDA_DRAW_PANEL_GAL::GAL_TYPE aCanvasType )
 
 bool SYMBOL_EDIT_FRAME::HasLibModifications() const
 {
-    wxCHECK( m_libMgr, false );
+    KI_CHECK( m_libMgr, false );
 
     return m_libMgr->HasModifications();
 }
@@ -2309,7 +2309,7 @@ bool SYMBOL_EDIT_FRAME::HasLibModifications() const
 
 bool SYMBOL_EDIT_FRAME::IsContentModified() const
 {
-    wxCHECK( m_libMgr, false );
+    KI_CHECK( m_libMgr, false );
 
     // Test if the currently edited symbol is modified
     if( GetScreen() && GetScreen()->IsContentModified() && GetCurSymbol() )
@@ -2386,7 +2386,7 @@ bool SYMBOL_EDIT_FRAME::libTreeAutoHiddenForSchematicEdit( bool aWasFromSchemati
 void SYMBOL_EDIT_FRAME::LoadSymbolFromSchematic( SCH_SYMBOL* aSymbol )
 {
     std::unique_ptr<LIB_SYMBOL> symbol = aSymbol->GetLibSymbolRef()->Flatten();
-    wxCHECK( symbol, /* void */ );
+    KI_CHECK( symbol, /* void */ );
 
     symbol->SetLibId( aSymbol->GetLibId() );
 
@@ -2455,7 +2455,7 @@ void SYMBOL_EDIT_FRAME::LoadSymbolFromSchematic( SCH_SYMBOL* aSymbol )
     SYMBOL_EDITOR_TAB_CONTEXT* ctx = findOrCreateSymbolInstanceTab( symbol.release(), tmpScreen,
                                                                     aSymbol->m_Uuid, reference, unit,
                                                                     bodyStyle );
-    wxCHECK( ctx, /* void */ );
+    KI_CHECK( ctx, /* void */ );
 
     ReCreateMenuBar();
     RecreateToolbars();
@@ -2510,7 +2510,7 @@ bool SYMBOL_EDIT_FRAME::addLibTableEntry( const wxString& aLibFile, LIBRARY_TABL
     }
 
     std::optional<LIBRARY_TABLE*> optTable = manager.Table( LIBRARY_TABLE_TYPE::SYMBOL, aScope );
-    wxCHECK( optTable.has_value(), false );
+    KI_CHECK( optTable.has_value(), false );
     LIBRARY_TABLE* table = optTable.value();
 
     LIBRARY_TABLE_ROW* row = &table->InsertRow();
@@ -2560,7 +2560,7 @@ bool SYMBOL_EDIT_FRAME::replaceLibTableEntry( const wxString& aLibNickname, cons
     if( adapter->GetRow( aLibNickname, scope ) )
     {
         std::optional<LIBRARY_TABLE*> optTable = manager.Table( LIBRARY_TABLE_TYPE::SYMBOL, scope );
-        wxCHECK( optTable.has_value(), false );
+        KI_CHECK( optTable.has_value(), false );
         table = optTable.value();
     }
     else
@@ -2576,10 +2576,10 @@ bool SYMBOL_EDIT_FRAME::replaceLibTableEntry( const wxString& aLibNickname, cons
         }
     }
 
-    wxCHECK( table, false );
+    KI_CHECK( table, false );
 
     std::optional<LIBRARY_TABLE_ROW*> optRow = adapter->GetRow( aLibNickname, scope );
-    wxCHECK( optRow.has_value(), false );
+    KI_CHECK( optRow.has_value(), false );
     LIBRARY_TABLE_ROW* row = optRow.value();
 
     const ENV_VAR_MAP& envVars = Pgm().GetLocalEnvVariables();

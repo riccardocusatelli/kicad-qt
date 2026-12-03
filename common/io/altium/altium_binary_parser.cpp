@@ -125,11 +125,11 @@ size_t ALTIUM_COMPOUND_FILE::GetValidatedStreamSize( const CFB::COMPOUND_FILE_EN
 bool ALTIUM_COMPOUND_FILE::DecodeIntLibStream( const CFB::COMPOUND_FILE_ENTRY& cfe,
                                                ALTIUM_COMPOUND_FILE* aOutput )
 {
-    wxCHECK( aOutput, false );
+    KI_CHECK( aOutput, false );
 
     size_t         streamSize = GetValidatedStreamSize( &cfe );
 
-    wxCHECK( streamSize >= 1, false );
+    KI_CHECK( streamSize >= 1, false );
 
     wxMemoryBuffer buffer( streamSize );
     buffer.SetDataLen( streamSize );
@@ -159,7 +159,7 @@ bool ALTIUM_COMPOUND_FILE::DecodeIntLibStream( const CFB::COMPOUND_FILE_ENTRY& c
     }
     else
     {
-        wxFAIL_MSG( wxString::Format( "Altium IntLib unknown header: %02x %02x %02x %02x %02x",
+        KI_FAIL_MSG( wxString::Format( "Altium IntLib unknown header: %02x %02x %02x %02x %02x",
                                       buffer[0], buffer[1], buffer[2], buffer[3], buffer[4] ) );
     }
 
@@ -384,7 +384,7 @@ std::map<wxString, wxString> ALTIUM_BINARY_PARSER::ReadProperties(
 
     if( !hasNullByte && !isBinary )
     {
-        wxLogTrace( "ALTIUM", wxT( "Missing null byte at end of property list. Imported data "
+        KI_LOG_TRACE( "ALTIUM", wxT( "Missing null byte at end of property list. Imported data "
                                    "might be  malformed or missing." ) );
     }
 

@@ -674,14 +674,14 @@ void PCB_EDIT_FRAME::StartCrossProbeFlash( const std::vector<BOARD_ITEM*>& aItem
 {
     if( !GetPcbNewSettings()->m_CrossProbing.flash_selection )
     {
-        wxLogTrace( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): aborted (setting disabled) items=%zu",
+        KI_LOG_TRACE( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): aborted (setting disabled) items=%zu",
                     aItems.size() );
         return;
     }
 
     if( aItems.empty() )
     {
-        wxLogTrace( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): aborted (no items)" );
+        KI_LOG_TRACE( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): aborted (no items)" );
         return;
     }
 
@@ -691,7 +691,7 @@ void PCB_EDIT_FRAME::StartCrossProbeFlash( const std::vector<BOARD_ITEM*>& aItem
     {
         if( item->IsMoving() )
         {
-            wxLogTrace( traceCrossProbeFlash,
+            KI_LOG_TRACE( traceCrossProbeFlash,
                         "StartCrossProbeFlash(PCB): aborted (items are moving)" );
             return;
         }
@@ -699,12 +699,12 @@ void PCB_EDIT_FRAME::StartCrossProbeFlash( const std::vector<BOARD_ITEM*>& aItem
 
     if( m_crossProbeFlashing )
     {
-        wxLogTrace( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): restarting existing flash (phase=%d)",
+        KI_LOG_TRACE( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): restarting existing flash (phase=%d)",
                     m_crossProbeFlashPhase );
         m_crossProbeFlashTimer.Stop();
     }
 
-    wxLogTrace( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): starting with %zu items", aItems.size() );
+    KI_LOG_TRACE( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): starting with %zu items", aItems.size() );
 
     // Store uuids
     m_crossProbeFlashItems.clear();
@@ -719,19 +719,19 @@ void PCB_EDIT_FRAME::StartCrossProbeFlash( const std::vector<BOARD_ITEM*>& aItem
 
     // 0.5s intervals -> 3s total for 6 phases
     [[maybe_unused]] bool started = m_crossProbeFlashTimer.Start( 500, wxTIMER_CONTINUOUS );
-    wxLogTrace( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): timer start=%d id=%d",
+    KI_LOG_TRACE( traceCrossProbeFlash, "StartCrossProbeFlash(PCB): timer start=%d id=%d",
                 (int) started, m_crossProbeFlashTimer.GetId() );
 }
 
 
 void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 {
-    wxLogTrace( traceCrossProbeFlash, "Timer(PCB) fired: phase=%d running=%d items=%zu",
+    KI_LOG_TRACE( traceCrossProbeFlash, "Timer(PCB) fired: phase=%d running=%d items=%zu",
                 m_crossProbeFlashPhase, (int) m_crossProbeFlashing, m_crossProbeFlashItems.size() );
 
     if( !m_crossProbeFlashing )
     {
-        wxLogTrace( traceCrossProbeFlash, "Timer(PCB) fired but not flashing (ignored)" );
+        KI_LOG_TRACE( traceCrossProbeFlash, "Timer(PCB) fired but not flashing (ignored)" );
         return;
     }
 
@@ -749,7 +749,7 @@ void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
         {
             if( item->IsMoving() )
             {
-                wxLogTrace( traceCrossProbeFlash, "Timer(PCB) phase=%d: items are moving, stopping flash",
+                KI_LOG_TRACE( traceCrossProbeFlash, "Timer(PCB) phase=%d: items are moving, stopping flash",
                             m_crossProbeFlashPhase );
                 m_crossProbeFlashing = false;
                 m_crossProbeFlashTimer.Stop();
@@ -766,7 +766,7 @@ void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
     {
         // Hide selection
         selTool->ClearSelection( true );
-        wxLogTrace( traceCrossProbeFlash, "Phase %d (PCB): cleared selection", m_crossProbeFlashPhase );
+        KI_LOG_TRACE( traceCrossProbeFlash, "Phase %d (PCB): cleared selection", m_crossProbeFlashPhase );
     }
     else
     {
@@ -777,7 +777,7 @@ void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
                 selTool->AddItemToSel( item, true );
         }
 
-        wxLogTrace( traceCrossProbeFlash, "Phase %d (PCB): restored %zu items",
+        KI_LOG_TRACE( traceCrossProbeFlash, "Phase %d (PCB): restored %zu items",
                     m_crossProbeFlashPhase, m_crossProbeFlashItems.size() );
     }
 
@@ -785,7 +785,7 @@ void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
     if( GetCanvas() )
     {
         GetCanvas()->ForceRefresh();
-        wxLogTrace( traceCrossProbeFlash, "Phase %d (PCB): forced canvas refresh", m_crossProbeFlashPhase );
+        KI_LOG_TRACE( traceCrossProbeFlash, "Phase %d (PCB): forced canvas refresh", m_crossProbeFlashPhase );
     }
 
     m_ProbingSchToPcb = prevGuard;
@@ -804,7 +804,7 @@ void PCB_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
         m_crossProbeFlashing = false;
         m_crossProbeFlashTimer.Stop();
 
-        wxLogTrace( traceCrossProbeFlash, "Flashing complete (PCB). Final selection size=%zu",
+        KI_LOG_TRACE( traceCrossProbeFlash, "Flashing complete (PCB). Final selection size=%zu",
                     m_crossProbeFlashItems.size() );
     }
 }
@@ -1216,7 +1216,7 @@ void PCB_EDIT_FRAME::setupUIConditions()
                 return group->HasDesignBlockLink();
             };
 
-    wxCHECK2( mgr, return );
+    KI_CHECK2( mgr, return );
 
 #define ENABLE( x ) ACTION_CONDITIONS().Enable( x )
 #define CHECK( x )  ACTION_CONDITIONS().Check( x )
@@ -1859,7 +1859,7 @@ void PCB_EDIT_FRAME::doCloseWindow()
     }
     else
     {
-        wxLogTrace( traceAutoSave, wxT( "Skipping auto-save of migrated local settings" ) );
+        KI_LOG_TRACE( traceAutoSave, wxT( "Skipping auto-save of migrated local settings" ) );
     }
 
     // Do not show the layer manager during closing to avoid flicker on some platforms (Windows) that
@@ -2107,7 +2107,7 @@ void PCB_EDIT_FRAME::LoadSettings( APP_SETTINGS_BASE* aCfg )
     PCB_BASE_FRAME::LoadSettings( aCfg );
 
     PCBNEW_SETTINGS* cfg = dynamic_cast<PCBNEW_SETTINGS*>( aCfg );
-    wxCHECK2( cfg, return );
+    KI_CHECK2( cfg, return );
 
     if( cfg )
     {
@@ -2123,7 +2123,7 @@ void PCB_EDIT_FRAME::SaveSettings( APP_SETTINGS_BASE* aCfg )
     PCB_BASE_FRAME::SaveSettings( aCfg );
 
     PCBNEW_SETTINGS* cfg = dynamic_cast<PCBNEW_SETTINGS*>( aCfg );
-    wxCHECK2( cfg, return );
+    KI_CHECK2( cfg, return );
 
     if( cfg )
     {
@@ -3256,7 +3256,7 @@ void PCB_EDIT_FRAME::onCloseFootprintFieldsTableDialog( wxCommandEvent& aEvent )
 
 void PCB_EDIT_FRAME::onPluginAvailabilityChanged( wxCommandEvent& aEvt )
 {
-    wxLogTrace( traceApi, "PCB frame: EDA_EVT_PLUGIN_AVAILABILITY_CHANGED" );
+    KI_LOG_TRACE( traceApi, "PCB frame: EDA_EVT_PLUGIN_AVAILABILITY_CHANGED" );
     RecreateToolbars();
     ReCreateMenuBar();
     aEvt.Skip();

@@ -162,7 +162,7 @@ static CLI::PCB_DOWNGRADE_COMMAND        pcbDowngradeCmd{};
 static CLI::PCB_IMPORT_COMMAND           pcbImportCmd{};
 static CLI::SCH_IMPORT_COMMAND           schImportCmd{};
 static CLI::IMPORT_COMMAND               importCmd{};
-static CLI::EXPORT_BOM_COMMAND           exportPcbBomCmd{ KIWAY::FACE_PCB };
+static CLI::EXPORT_BOM_COMMAND           exportPcbBomCmd{ KIWAY_FACES::FACE_PCB };
 static CLI::PCB_EXPORT_DRILL_COMMAND     exportPcbDrillCmd{};
 static CLI::PCB_EXPORT_DXF_COMMAND       exportPcbDxfCmd{};
 static CLI::PCB_EXPORT_3D_COMMAND        exportPcbGlbCmd{ "glb", UTF8STDSTR( _( "Export GLB (binary GLTF)" ) ),
@@ -210,7 +210,7 @@ static CLI::SCH_DIFF_COMMAND             schDiffCmd{};
 static CLI::SCH_ERC_COMMAND              schErcCmd{};
 static CLI::SCH_UPGRADE_COMMAND          schUpgradeCmd{};
 static CLI::SCH_DOWNGRADE_COMMAND        schDowngradeCmd{};
-static CLI::EXPORT_BOM_COMMAND           exportSchBomCmd{ KIWAY::FACE_SCH };
+static CLI::EXPORT_BOM_COMMAND           exportSchBomCmd{ KIWAY_FACES::FACE_SCH };
 static CLI::SCH_EXPORT_PYTHONBOM_COMMAND exportSchPythonBomCmd{};
 static CLI::SCH_EXPORT_NETLIST_COMMAND   exportSchNetlistCmd{};
 static CLI::SCH_EXPORT_PLOT_COMMAND      exportSchDxfCmd{ "dxf", UTF8STDSTR( _( "Export DXF" ) ), SCH_PLOT_FORMAT::DXF,
@@ -705,7 +705,7 @@ void PGM_KICAD::OnPgmExit()
         GetKiCadThreadPool().wait();
     }
 
-    for( KIWAY::FACE_T face : { KIWAY::FACE_SCH, KIWAY::FACE_PCB } )
+    for( KIWAY_FACES::FACE_T face : { KIWAY_FACES::FACE_SCH, KIWAY_FACES::FACE_PCB } )
     {
         if( KIFACE* kiface = Kiway.KiFACE( face, false ) )
             kiface->Reset();
@@ -745,7 +745,7 @@ void PGM_KICAD::OnPgmExit()
 void PGM_KICAD::MacOpenFile( const wxString& aFileName )
 {
 #if defined( __WXMAC__ )
-    wxFAIL_MSG( "kicad-cli should not call MacOpenFile" );
+    KI_FAIL_MSG( "kicad-cli should not call MacOpenFile" );
 #endif
 }
 
@@ -863,7 +863,7 @@ struct APP_KICAD_CLI : public wxAppConsole
 
             if( keyEvent )
             {
-                wxLogTrace( kicadTraceKeyEvent, "APP_KICAD_CLI::ProcessEvent %s", dump( *keyEvent ) );
+                KI_LOG_TRACE( kicadTraceKeyEvent, "APP_KICAD_CLI::ProcessEvent %s", dump( *keyEvent ) );
             }
         }
 

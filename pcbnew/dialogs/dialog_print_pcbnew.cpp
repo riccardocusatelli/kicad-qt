@@ -53,7 +53,7 @@ private:
 
     PCBNEW_PRINTOUT_SETTINGS* settings() const
     {
-        wxCHECK( dynamic_cast<PCBNEW_PRINTOUT_SETTINGS*>( m_settings ), nullptr );
+        KI_CHECK( dynamic_cast<PCBNEW_PRINTOUT_SETTINGS*>( m_settings ), nullptr );
         return static_cast<PCBNEW_PRINTOUT_SETTINGS*>( m_settings );
     }
 

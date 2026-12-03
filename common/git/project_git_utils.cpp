@@ -311,7 +311,7 @@ int PROJECT_GIT_UTILS::AddLongPathsLevel( git_repository* aRepo )
         level->free( level );
 
     if( rc != GIT_OK && rc != GIT_EEXISTS )
-        wxLogTrace( traceKigit, "Cannot attach the long path config: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( traceKigit, "Cannot attach the long path config: %s", KIGIT_COMMON::GetLastGitError() );
 
     return rc == GIT_EEXISTS ? GIT_OK : rc;
 }
@@ -546,7 +546,7 @@ bool PROJECT_GIT_UTILS::PathUsesGitLfs( git_repository* aRepo, const wxString& a
 
     if( git_attr_get( &value, aRepo, GIT_ATTR_CHECK_INDEX_THEN_FILE, aPath.utf8_string().c_str(), "filter" ) != GIT_OK )
     {
-        wxLogTrace( traceGit, "Could not read Git attributes: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( traceGit, "Could not read Git attributes: %s", KIGIT_COMMON::GetLastGitError() );
         return true;
     }
 #endif

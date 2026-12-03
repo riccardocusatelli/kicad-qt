@@ -483,7 +483,7 @@ int SYMBOL_EDITOR_CONTROL::OpenDirectory( const TOOL_EVENT& aEvent )
     std::optional<wxString> libItemName =
         manager.GetFullURI( LIBRARY_TABLE_TYPE::SYMBOL, libName, true );
 
-    wxCHECK( libItemName, 0 );
+    KI_CHECK( libItemName, 0 );
 
     wxFileName fileName( *libItemName );
 
@@ -545,7 +545,7 @@ int SYMBOL_EDITOR_CONTROL::OpenWithTextEditor( const TOOL_EVENT& aEvent )
     std::optional<wxString> optUri =
         manager.GetFullURI( LIBRARY_TABLE_TYPE::SYMBOL, libName, true );
 
-    wxCHECK( optUri, 0 );
+    KI_CHECK( optUri, 0 );
 
     wxString tempFName = ( *optUri ).wc_str();
 
@@ -942,7 +942,7 @@ int SYMBOL_EDITOR_CONTROL::ExportForOlderVersion( const TOOL_EVENT& aEvent )
                                       job.m_outputLibraryPath = out.GetFullPath();
                                   }
 
-                                  return RunDowngradeJob( editFrame->Kiway(), KIWAY::FACE_SCH, job, aPass, aResult );
+                                  return RunDowngradeJob( editFrame->Kiway(), KIWAY_FACES::FACE_SCH, job, aPass, aResult );
                               } );
 
     return 0;
@@ -1007,7 +1007,7 @@ int SYMBOL_EDITOR_CONTROL::FlattenSymbol( const TOOL_EVENT& aEvent )
         return 0;
 
     std::unique_ptr<LIB_SYMBOL> flatSymbol = symbol->Flatten();
-    wxCHECK_MSG( flatSymbol, 0, _( "Failed to flatten symbol" ) );
+    KI_CHECK_MSG( flatSymbol, 0, _( "Failed to flatten symbol" ) );
 
     if( !libMgr.UpdateSymbol( flatSymbol.get(), symId.GetLibNickname() ) )
     {
@@ -1221,7 +1221,7 @@ int SYMBOL_EDITOR_CONTROL::CompareLibraryWithFile( const TOOL_EVENT& aEvent )
 {
     SYMBOL_EDIT_FRAME* editFrame = getEditFrame<SYMBOL_EDIT_FRAME>();
 
-    wxCHECK( editFrame, 0 );
+    KI_CHECK( editFrame, 0 );
 
     const wxString currentLib = editFrame->GetTreeLIBID().GetLibNickname();
 

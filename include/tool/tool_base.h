@@ -182,7 +182,7 @@ protected:
     T* getEditFrame() const
     {
 #if !defined( QA_TEST )   // Dynamic casts give the linker a seizure in the test framework
-        wxCHECK( dynamic_cast<T*>( getToolHolderInternal() ), nullptr );
+        KI_CHECK( dynamic_cast<T*>( getToolHolderInternal() ), nullptr );
 #endif
 
         return static_cast<T*>( getToolHolderInternal() );
@@ -199,7 +199,7 @@ protected:
 #if !defined( QA_TEST )   // Dynamic casts give the linker a seizure in the test framework
         if( m )
         {
-            wxCHECK( dynamic_cast<T*>( m ), nullptr );
+            KI_CHECK( dynamic_cast<T*>( m ), nullptr );
         }
 #endif
 

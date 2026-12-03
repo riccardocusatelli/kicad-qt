@@ -116,7 +116,7 @@ public:
                         }
                         catch( ... )
                         {
-                            wxLogTrace( KIGIT::traceKigit, "Orphan git thread [%s] threw an exception", label.c_str() );
+                            KI_LOG_TRACE( KIGIT::traceKigit, "Orphan git thread [%s] threw an exception", label.c_str() );
                         }
 
                         {
@@ -133,7 +133,7 @@ public:
             throw;
         }
 
-        wxLogTrace( KIGIT::traceKigit, "Registered orphan git thread [%s]", aLabel.c_str() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Registered orphan git thread [%s]", aLabel.c_str() );
         return true;
     }
 

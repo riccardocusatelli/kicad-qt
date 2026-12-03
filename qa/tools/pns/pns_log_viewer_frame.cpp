@@ -458,7 +458,7 @@ void PNS_LOG_VIEWER_FRAME::onSaveAs( wxCommandEvent& event )
         // Enforce the extension, wxFileDialog is inept.
         wxFileName create_me = EnsureFileExtension( dlg.GetPath(), "log" );
 
-        wxASSERT_MSG( create_me.IsAbsolute(), wxS( "wxFileDialog returned non-absolute path" ) );
+        KI_ASSERT_MSG( create_me.IsAbsolute(), wxS( "wxFileDialog returned non-absolute path" ) );
 
         int option = SelectSingleOption( this, _( "Select test case type" ), _( "Select test case type" ),
                                          { _( "Testcase (strict geometry)" ), _( "Testcase (connectivity only)" ),
@@ -1074,7 +1074,7 @@ int render_perftest_main_func( int argc, char* argv[] )
     std::shared_ptr<BOARD> brd ( loadBoard( argv[1] ) );
     cnt.Stop();
 
-    wxLogTrace( traceGalProfile, "%s", cnt.to_string() );
+    KI_LOG_TRACE( traceGalProfile, "%s", cnt.to_string() );
 
     frame->SetBoard2( brd );
 

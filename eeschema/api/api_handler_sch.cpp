@@ -110,7 +110,7 @@ HANDLER_RESULT<types::RunJobResponse> ExecuteSchematicJob( KIWAY* aKiway, JOB& a
 {
     types::RunJobResponse response;
     WX_STRING_REPORTER reporter;
-    int exitCode = aKiway->ProcessJob( KIWAY::FACE_SCH, &aJob, &reporter );
+    int exitCode = aKiway->ProcessJob( KIWAY_FACES::FACE_SCH, &aJob, &reporter );
 
     for( const JOB_OUTPUT& output : aJob.GetOutputs() )
         response.add_output_path( output.m_outputPath.ToUTF8() );
@@ -273,7 +273,7 @@ bool API_HANDLER_SCH::HandleInternalApiRequest( const std::string& aRequest, std
 }
 
 
-bool API_HANDLER_SCH::processApiRequest( KIWAY::FACE_T aFace, const std::string& aRequest, std::string& aResponse )
+bool API_HANDLER_SCH::processApiRequest( KIWAY_FACES::FACE_T aFace, const std::string& aRequest, std::string& aResponse )
 {
     KIWAY* kiway = context()->GetKiway();
     return kiway && kiway->ProcessApiRequest( aFace, aRequest, aResponse );
@@ -305,7 +305,7 @@ API_HANDLER_SCH::handleUpdateSchematicFromBoard( const HANDLER_CONTEXT<UpdateSch
 
     std::string reply;
 
-    if( !processApiRequest( KIWAY::FACE_PCB, envelope.SerializeAsString(), reply ) )
+    if( !processApiRequest( KIWAY_FACES::FACE_PCB, envelope.SerializeAsString(), reply ) )
     {
         ApiResponseStatus e;
         e.set_status( ApiStatusCode::AS_NOT_READY );
@@ -383,7 +383,7 @@ API_HANDLER_SCH::handleUpdateSchematicFromBoard( const HANDLER_CONTEXT<UpdateSch
 
             std::string relinkReply;
 
-            if( processApiRequest( KIWAY::FACE_PCB, relinkEnvelope.SerializeAsString(), relinkReply ) )
+            if( processApiRequest( KIWAY_FACES::FACE_PCB, relinkEnvelope.SerializeAsString(), relinkReply ) )
             {
                 ApiResponse              relinkResponse;
                 RelinkFootprintsResponse relinkResult;
@@ -452,7 +452,7 @@ std::unique_ptr<COMMIT> API_HANDLER_SCH::createCommit()
 
 SCHEMATIC* API_HANDLER_SCH::schematic() const
 {
-    wxCHECK( m_context, nullptr );
+    KI_CHECK( m_context, nullptr );
     return m_context->GetSchematic();
 }
 
@@ -487,7 +487,7 @@ bool API_HANDLER_SCH::packSchItem( google::protobuf::Any& aOut, SCH_ITEM* aItem,
 
         if( !aOut.PackFrom( symbol ) )
         {
-            wxFAIL_MSG( wxT( "Failed to pack SCH_SYMBOL" ) );
+            KI_FAIL_MSG( wxT( "Failed to pack SCH_SYMBOL" ) );
             return false;
         }
     }
@@ -500,7 +500,7 @@ bool API_HANDLER_SCH::packSchItem( google::protobuf::Any& aOut, SCH_ITEM* aItem,
 
         if( !aOut.PackFrom( sheet ) )
         {
-            wxFAIL_MSG( wxT( "Failed to pack SCH_SHEET" ) );
+            KI_FAIL_MSG( wxT( "Failed to pack SCH_SHEET" ) );
             return false;
         }
     }
@@ -2431,7 +2431,7 @@ API_HANDLER_SCH::handleGetSchematicNetlist( const HANDLER_CONTEXT<kiapi::schemat
                 frame()->RefreshConnectivity( true );
             }
 
-            wxLogTrace( traceApi, wxS( "GetSchematicNetlist rebuild failed: %s" ),
+            KI_LOG_TRACE( traceApi, wxS( "GetSchematicNetlist rebuild failed: %s" ),
                         wxString::FromUTF8( error.what() ) );
 
             ApiResponseStatus status;
@@ -2522,7 +2522,7 @@ API_HANDLER_SCH::handleGetSchematicNetlist( const HANDLER_CONTEXT<kiapi::schemat
 HANDLER_RESULT<CrossProbeAnnounceResponse> API_HANDLER_SCH::handleCrossProbeAnnounce(
         const HANDLER_CONTEXT<CrossProbeAnnounce>& aCtx )
 {
-    wxLogTrace( traceApi, "Received announce from frame %d at %s",
+    KI_LOG_TRACE( traceApi, "Received announce from frame %d at %s",
                 aCtx.Request.frame_type(), aCtx.Request.socket_path() );
 
     CROSS_PROBE_CLIENT::RegisterPeer( static_cast<FRAME_T>( aCtx.Request.frame_type() ),
@@ -2956,12 +2956,12 @@ HANDLER_RESULT<SyncSelectionResponse> API_HANDLER_SCH::handleSyncSelection(
 
         if( frame()->eeconfig()->m_CrossProbing.flash_selection )
         {
-            wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): flash enabled, items=%zu",
+            KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): flash enabled, items=%zu",
                         items.size() );
 
             if( items.empty() )
             {
-                wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): nothing to flash" );
+                KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): nothing to flash" );
             }
             else
             {
@@ -2973,7 +2973,7 @@ HANDLER_RESULT<SyncSelectionResponse> API_HANDLER_SCH::handleSyncSelection(
         }
         else
         {
-            wxLogTrace( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): flash disabled" );
+            KI_LOG_TRACE( traceCrossProbeFlash, "MAIL_SELECTION(_FORCE): flash disabled" );
         }
     }
 

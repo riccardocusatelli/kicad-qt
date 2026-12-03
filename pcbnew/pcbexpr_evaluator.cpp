@@ -44,7 +44,7 @@
 
 BOARD_ITEM* PCBEXPR_VAR_REF::GetObject( const LIBEVAL::CONTEXT* aCtx ) const
 {
-    wxCHECK( dynamic_cast<const PCBEXPR_CONTEXT*>( aCtx ), nullptr );
+    KI_CHECK( dynamic_cast<const PCBEXPR_CONTEXT*>( aCtx ), nullptr );
 
     const PCBEXPR_CONTEXT* ctx = static_cast<const PCBEXPR_CONTEXT*>( aCtx );
     BOARD_ITEM*            item  = ctx->GetItem( m_itemIndex );

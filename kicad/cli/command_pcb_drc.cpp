@@ -181,7 +181,7 @@ int CLI::PCB_DRC_COMMAND::doPerform( KIWAY& aKiway )
     if( !m_argVariantNames.empty() )
         drcJob->m_variant = m_argVariantNames.front();
 
-    int exitCode = aKiway.ProcessJob( KIWAY::FACE_PCB, drcJob.get() );
+    int exitCode = aKiway.ProcessJob( KIWAY_FACES::FACE_PCB, drcJob.get() );
 
     return exitCode;
 }

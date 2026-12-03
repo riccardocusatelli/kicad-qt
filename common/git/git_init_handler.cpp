@@ -154,7 +154,7 @@ static bool setConfigIfMissing( git_config* aConfig, git_config* aTarget, const 
 
     if( result == 0 && entry )
     {
-        wxLogTrace( traceGit, "Config key '%s' already set; leaving alone", aKey );
+        KI_LOG_TRACE( traceGit, "Config key '%s' already set; leaving alone", aKey );
         return false;
     }
 
@@ -162,7 +162,7 @@ static bool setConfigIfMissing( git_config* aConfig, git_config* aTarget, const 
 
     if( git_config_set_string( aTarget, aKey, val.c_str() ) != 0 )
     {
-        wxLogTrace( traceGit, "git_config_set_string('%s') failed: %s",
+        KI_LOG_TRACE( traceGit, "git_config_set_string('%s') failed: %s",
                     aKey, KIGIT_COMMON::GetLastGitError() );
         return false;
     }
@@ -182,7 +182,7 @@ static void ensureMergeDriverConfig( git_repository* aRepo )
 
     if( cliPath.IsEmpty() )
     {
-        wxLogTrace( traceGit,
+        KI_LOG_TRACE( traceGit,
                     "kicad-cli not found next to running binary; skipping merge driver "
                     "config (libgit2 in-process driver still works)." );
         return;
@@ -192,7 +192,7 @@ static void ensureMergeDriverConfig( git_repository* aRepo )
 
     if( git_repository_config( &config, aRepo ) != 0 )
     {
-        wxLogTrace( traceGit, "git_repository_config failed: %s",
+        KI_LOG_TRACE( traceGit, "git_repository_config failed: %s",
                     KIGIT_COMMON::GetLastGitError() );
         return;
     }
@@ -203,7 +203,7 @@ static void ensureMergeDriverConfig( git_repository* aRepo )
     // Command-line git reads only the repository's own file, never a level attached in-process
     if( git_config_open_level( &local, config, GIT_CONFIG_LEVEL_LOCAL ) != 0 )
     {
-        wxLogTrace( traceGit, "Cannot open the repository config: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( traceGit, "Cannot open the repository config: %s", KIGIT_COMMON::GetLastGitError() );
         return;
     }
 
@@ -291,7 +291,7 @@ InitResult GIT_INIT_HANDLER::InitializeRepository( const wxString& aPath )
         }
         else
         {
-            wxLogTrace( traceGit, "git_repository_open failed: %s", KIGIT_COMMON::GetLastGitError() );
+            KI_LOG_TRACE( traceGit, "git_repository_open failed: %s", KIGIT_COMMON::GetLastGitError() );
         }
     }
 

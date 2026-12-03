@@ -154,7 +154,7 @@ void SCH_EDIT_FRAME::SelectUnit( SCH_SYMBOL* aSymbol, int aUnit, SCH_COMMIT* aCo
     if( swapWithOther )
     {
         // We were reliably informed this would exist.
-        wxCHECK2( otherSymbolRef, return );
+        KI_CHECK2( otherSymbolRef, return );
 
         SCH_SYMBOL* otherSymbol = otherSymbolRef->GetSymbol();
 

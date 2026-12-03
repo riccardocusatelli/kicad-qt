@@ -215,7 +215,7 @@ wxString KIGIT_COMMON::GetCurrentBranchName() const
 
     if( git_reference_resolve( &branch, head ) )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to resolve branch" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to resolve branch" );
         return wxEmptyString;
     }
 
@@ -224,7 +224,7 @@ wxString KIGIT_COMMON::GetCurrentBranchName() const
 
     if( git_branch_name( &branchName, branch ) )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to get branch name" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get branch name" );
         return wxEmptyString;
     }
 
@@ -690,7 +690,7 @@ std::vector<KIGIT_BRANCH_INFO> KIGIT_COMMON::GetBranches() const
 
     if( git_branch_iterator_new( &branchIterator, m_repo, GIT_BRANCH_ALL ) )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to get branch iterator" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get branch iterator" );
         return {};
     }
 
@@ -710,7 +710,7 @@ std::vector<KIGIT_BRANCH_INFO> KIGIT_COMMON::GetBranches() const
 
         if( rc != GIT_OK )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to iterate branches: %s", KIGIT_COMMON::GetLastGitError() );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to iterate branches: %s", KIGIT_COMMON::GetLastGitError() );
             break;
         }
 
@@ -723,7 +723,7 @@ std::vector<KIGIT_BRANCH_INFO> KIGIT_COMMON::GetBranches() const
 
         if( git_branch_name( &branchName, branchReference ) )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to get branch name in iter loop" );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get branch name in iter loop" );
             continue;
         }
 
@@ -732,7 +732,7 @@ std::vector<KIGIT_BRANCH_INFO> KIGIT_COMMON::GetBranches() const
 
         if( !commitId || git_commit_lookup( &commit, m_repo, commitId ) != GIT_OK )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to get commit in iter loop" );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get commit in iter loop" );
             continue;
         }
 
@@ -823,13 +823,13 @@ std::vector<wxString> KIGIT_COMMON::GetProjectDirs()
 
     if( git_reference_name_to_id( &oid, m_repo, "HEAD" ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
         return projDirs;
     }
 
     if( git_commit_lookup( &commit, m_repo, &oid ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
         return projDirs;
     }
 
@@ -837,7 +837,7 @@ std::vector<wxString> KIGIT_COMMON::GetProjectDirs()
 
     if( git_commit_tree( &tree, commit ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "An error occurred: %s", KIGIT_COMMON::GetLastGitError() );
         return projDirs;
     }
 
@@ -891,7 +891,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
 
     if( git_repository_head( &head, m_repo ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to get modified HEAD" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get modified HEAD" );
         return modified_files;
     }
 
@@ -902,7 +902,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
         // Branch has no upstream tracking ref configured.  Without an upstream there is
         // nothing to compare against, so leave both sets empty.  Walking commits unbounded
         // would otherwise dump the entire history's root tree into the result.
-        wxLogTrace( KIGIT::traceKigit, "Failed to get modified remote HEAD" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get modified remote HEAD" );
         return modified_files;
     }
 
@@ -920,7 +920,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
 
         if( git_commit_lookup( &commit, m_repo, aOid ) != GIT_OK )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to lookup commit for diff: %s", KIGIT_COMMON::GetLastGitError() );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to lookup commit for diff: %s", KIGIT_COMMON::GetLastGitError() );
             return nullptr;
         }
 
@@ -929,7 +929,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
 
         if( git_commit_tree( &tree, commit ) != GIT_OK )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to get commit tree for diff: %s", KIGIT_COMMON::GetLastGitError() );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get commit tree for diff: %s", KIGIT_COMMON::GetLastGitError() );
             return nullptr;
         }
 
@@ -954,7 +954,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
 
     if( git_merge_base( &base_oid, m_repo, head_oid, remote_oid ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "No merge base between local and remote: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "No merge base between local and remote: %s", KIGIT_COMMON::GetLastGitError() );
         return modified_files;
     }
 
@@ -976,7 +976,7 @@ std::pair<std::set<wxString>, std::set<wxString>> KIGIT_COMMON::GetDifferentFile
 
         if( git_diff_tree_to_tree( &diff, m_repo, aOldTree, aNewTree, &localOpts ) != GIT_OK )
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to diff trees: %s", KIGIT_COMMON::GetLastGitError() );
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to diff trees: %s", KIGIT_COMMON::GetLastGitError() );
             return;
         }
 
@@ -1909,7 +1909,7 @@ bool KIGIT_COMMON::HasPushAndPullRemote() const
 
     if( git_remote_list( &remotes, m_repo ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to enumerate remotes for haspushpull" );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to enumerate remotes for haspushpull" );
         return false;
     }
 
@@ -1980,7 +1980,7 @@ wxString KIGIT_COMMON::remoteNameWithoutUpstream() const
     }
     else
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to list remotes: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to list remotes: %s", KIGIT_COMMON::GetLastGitError() );
 
         // If we can't get the remote name from the upstream branch or the list of remotes,
         // just return the default remote name
@@ -1994,7 +1994,7 @@ wxString KIGIT_COMMON::remoteNameWithoutUpstream() const
         }
         else
         {
-            wxLogTrace( KIGIT::traceKigit, "Failed to get remote name from default remote: %s",
+            KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get remote name from default remote: %s",
                         KIGIT_COMMON::GetLastGitError() );
         }
     }
@@ -2015,7 +2015,7 @@ wxString KIGIT_COMMON::GetRemotename() const
     // An unborn HEAD has no branch to track, but the remote still exists
     if( git_repository_head( &head, m_repo ) != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to get remote name: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get remote name: %s", KIGIT_COMMON::GetLastGitError() );
         return remoteNameWithoutUpstream();
     }
 
@@ -2029,13 +2029,13 @@ wxString KIGIT_COMMON::GetRemotename() const
 
     if( rc == GIT_ENOTFOUND )
     {
-        wxLogTrace( KIGIT::traceKigit, "No upstream remote configured: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "No upstream remote configured: %s", KIGIT_COMMON::GetLastGitError() );
         return remoteNameWithoutUpstream();
     }
 
     if( rc != GIT_OK )
     {
-        wxLogTrace( KIGIT::traceKigit, "Failed to get the upstream remote: %s", KIGIT_COMMON::GetLastGitError() );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Failed to get the upstream remote: %s", KIGIT_COMMON::GetLastGitError() );
         return retval;
     }
 
@@ -2168,7 +2168,7 @@ KIGIT::ACTION_LOCK KIGIT_COMMON::TryLockAction()
             return {};
 
         // A lock file that cannot be used guards nothing, so the mutex alone serves
-        wxLogTrace( KIGIT::traceKigit, wxS( "Repository lock file unusable: %s" ),
+        KI_LOG_TRACE( KIGIT::traceKigit, wxS( "Repository lock file unusable: %s" ),
                     wxString::FromUTF8( repo->Error() ) );
         repo.reset();
     }
@@ -2206,7 +2206,7 @@ KIGIT::ACTION_LOCK KIGIT_COMMON::LockAction()
 
         if( !repo->Held() && !repo->Error().empty() )
         {
-            wxLogTrace( KIGIT::traceKigit, wxS( "Repository lock file unusable: %s" ),
+            KI_LOG_TRACE( KIGIT::traceKigit, wxS( "Repository lock file unusable: %s" ),
                         wxString::FromUTF8( repo->Error() ) );
             repo.reset();
         }
@@ -2224,7 +2224,7 @@ void KIGIT_COMMON::rebuildPublicKeysUnlocked()
     if( KIGIT::IsOfferableSSHKey( m_projectSSHKey ) )
         m_publicKeys.push_back( m_projectSSHKey );
     else if( !m_projectSSHKey.IsEmpty() )
-        wxLogTrace( KIGIT::traceKigit, "Not offering project SSH key %s, it or its .pub is missing", m_projectSSHKey );
+        KI_LOG_TRACE( KIGIT::traceKigit, "Not offering project SSH key %s, it or its .pub is missing", m_projectSSHKey );
 
     // A refused key still counts toward the server's limit on attempts, and the right one can come too late.
     // Only a key still found for the host moves up, so one dropped from the ssh config stays dropped
@@ -2530,7 +2530,7 @@ git_tree* ResolveRefToTree( git_repository* aRepo, const wxString& aRef )
 
     if( git_revparse_single( &obj, aRepo, refStr.c_str() ) != 0 )
     {
-        wxLogTrace( KIGIT::traceKigit, "git_revparse_single failed for ref '%s': %s", aRef,
+        KI_LOG_TRACE( KIGIT::traceKigit, "git_revparse_single failed for ref '%s': %s", aRef,
                     KIGIT_COMMON::GetLastGitError() );
         return nullptr;
     }
@@ -2540,7 +2540,7 @@ git_tree* ResolveRefToTree( git_repository* aRepo, const wxString& aRef )
 
     if( git_object_peel( reinterpret_cast<git_object**>( &tree ), obj, GIT_OBJECT_TREE ) != 0 )
     {
-        wxLogTrace( KIGIT::traceKigit, "git_object_peel to tree failed for '%s': %s", aRef,
+        KI_LOG_TRACE( KIGIT::traceKigit, "git_object_peel to tree failed for '%s': %s", aRef,
                     KIGIT_COMMON::GetLastGitError() );
         return nullptr;
     }

@@ -764,7 +764,7 @@ void PAGED_DIALOG::ReuseSearchLabels( const wxString& aScope, const wxString& aI
     // pointing at whatever took its place.
     for( size_t page : aPages )
     {
-        wxCHECK2_MSG( page < m_treebook->GetPageCount(), continue,
+        KI_CHECK2_MSG( page < m_treebook->GetPageCount(), continue,
                       wxS( "ReuseSearchLabels() takes pages of a tree that is already built" ) );
 
         m_reusableSearchPaths.insert( pagePath( page ) );
@@ -1057,7 +1057,7 @@ void PAGED_DIALOG::onSearchIdle( wxIdleEvent& aEvent )
 
         focus.Restore();
         timer.Stop();
-        wxLogTrace( traceUiProfile, wxS( "Indexing page '%s' of '%s' for search took %s." ),
+        KI_LOG_TRACE( traceUiProfile, wxS( "Indexing page '%s' of '%s' for search took %s." ),
                     m_treebook->GetPageText( page ), m_title, timer.to_string() );
     }
 
@@ -1452,7 +1452,7 @@ void PAGED_DIALOG::onPageChanging( wxBookCtrlEvent& aEvent )
 
     wxWindow* page = m_treebook->GetPage( currentPage );
 
-    wxCHECK( page, /* void */ );
+    KI_CHECK( page, /* void */ );
 
     // If there is a validation error on the current page, don't allow the page change.
     if( !page->Validate() || !page->TransferDataFromWindow() )
