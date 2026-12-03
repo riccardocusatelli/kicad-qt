@@ -93,12 +93,16 @@ public:
 
     long GetMessageDialogStyle() const { return m_style; }
 
+    /// The button Escape presses (wxDialog::SetEscapeId()).
+    void SetEscapeId( int aId ) { m_escapeId = aId; }
+
 protected:
     QWidget*                m_parent;
     wxString                m_message;
     wxString                m_extendedMessage;
     wxString                m_caption;
     long                    m_style;
+    int                     m_escapeId = wxID_ANY;
     std::map<int, wxString> m_labels;    ///< The labels of the buttons, by their wxID_ code
 
     // The ones of a rich message dialog

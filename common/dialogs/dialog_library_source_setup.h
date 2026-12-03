@@ -49,7 +49,9 @@ class KIWAY;
 class MDW_SESSION;
 struct MDW_PART_TARGET;
 class PROJECT;
-class wxDialog;
+#ifndef KICAD_WX_FREE
+class wxDialog;     // DIALOG_SHIM in the Qt build
+#endif
 class wxStaticText;
 
 
@@ -280,6 +282,7 @@ T RunWithProgress( wxWindow* aParent, const wxString& aTitle, std::function<T()>
             reporter.Report( _( "Stopping..." ) );
     };
 
+#ifndef KICAD_WX_FREE
     // Quitting under a running task would tear down what it uses, and a quit queued for later would land inside
     // the caller's next task, so a quit is refused and the user quits again once the dialog closes
     auto onQuit = [&]( wxCloseEvent& aEvent )
@@ -307,6 +310,8 @@ T RunWithProgress( wxWindow* aParent, const wxString& aTitle, std::function<T()>
     wxTheApp->Bind( wxEVT_END_SESSION, onQuit );
     reporter.Bind( wxEVT_MENU, onExit, wxID_EXIT );
 
+#endif // The progress dialog of the Qt build is modal: the frames take no quit while it runs
+
     // Until a backend reports a total, a gauge stuck at zero never advances the elapsed time
     reporter.SetIndeterminate( true );
     reporter.Report( aTitle );
@@ -327,8 +332,10 @@ T RunWithProgress( wxWindow* aParent, const wxString& aTitle, std::function<T()>
         }
     }
 
+#ifndef KICAD_WX_FREE
     wxTheApp->Unbind( wxEVT_QUERY_END_SESSION, onQuit );
     wxTheApp->Unbind( wxEVT_END_SESSION, onQuit );
+#endif
 
     return result.get();
 }

@@ -163,6 +163,12 @@ int wxMessageDialog::ShowModal()
             box.setDefaultButton( cancel );
     }
 
+    for( const auto& [button, code] : codes )
+    {
+        if( code == m_escapeId )
+            box.setEscapeButton( button );
+    }
+
     box.exec();
 
     if( checkBox )

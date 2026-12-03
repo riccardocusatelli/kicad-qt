@@ -27,7 +27,7 @@
 #include <sch_screen.h>
 #include <sch_reference_list.h>
 #include <connection_graph.h>
-#include <widgets/mdw_member_index.h>
+#include <mdw/client/mdw_listed_facts.h>
 #include <functional>
 #include <optional>
 #include <vector>

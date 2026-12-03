@@ -346,6 +346,7 @@ set( KICOMMON_MODEL_SRCS
     mdw/client/mdw_event_notice.cpp
     mdw/client/mdw_file_lock.cpp
     mdw/client/mdw_library.cpp
+    mdw/client/mdw_listed_facts.cpp
     mdw/client/mdw_lifecycle.cpp
     mdw/client/mdw_library_sources.cpp
     mdw/client/mdw_op.cpp

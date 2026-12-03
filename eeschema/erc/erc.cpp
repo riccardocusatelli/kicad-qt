@@ -56,7 +56,7 @@
 #include <libraries/library_manager.h>
 #include <mdw/client/mdw_baseline_design.h>
 #include <mdw/client/mdw_library_sources.h>
-#include <widgets/mdw_member_index.h>
+#include <mdw/client/mdw_listed_facts.h>
 #include <drawing_sheet/ds_draw_item.h>
 #include <drawing_sheet/ds_proxy_view_item.h>
 #include <vector>
@@ -350,8 +350,12 @@ ERC_TESTER::ERC_TESTER( SCHEMATIC* aSchematic, bool aShowAllErrors ) :
         m_listing(
                 []( const wxString& aNickname )
                 {
+                    // The member index is a GUI object: kicad-cli, without it, reads the sources
                     if( MDW_LIBRARY_SOURCES::TeamLibrariesEnabled() )
-                        return MDW_MEMBER_INDEX::Get().Listing( MDW_LIBRARY_TYPE::SYMBOL, aNickname );
+                    {
+                        if( auto listing = MdwTeamListing( MDW_LIBRARY_TYPE::SYMBOL, aNickname ) )
+                            return *listing;
+                    }
 
                     return UnintegratedListing( MDW_LIBRARY_SOURCES::Get() )( aNickname );
                 } )

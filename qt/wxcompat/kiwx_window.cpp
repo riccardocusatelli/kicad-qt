@@ -682,6 +682,18 @@ void wxSizer::Layout()
 }
 
 
+wxSize wxSizer::ComputeFittingWindowSize( wxWidgetArgCompat aWindow )
+{
+    Layout();
+
+    if( !aWindow )
+        return wxSize();
+
+    QSize hint = aWindow->sizeHint().expandedTo( aWindow->minimumSizeHint() );
+    return wxSize( hint.width(), hint.height() );
+}
+
+
 wxSize wxSizer::Fit( wxWidgetArgCompat aWindow )
 {
     Layout();

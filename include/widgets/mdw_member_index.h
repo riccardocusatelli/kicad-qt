@@ -39,6 +39,7 @@
 #include <mdw/client/mdw_baseline.h>
 #include <mdw/client/mdw_events.h>
 #include <mdw/client/mdw_library.h>
+#include <mdw/client/mdw_listed_facts.h>
 #include <mdw/client/mdw_lock.h>
 #include <mdw/client/mdw_op.h>
 #include <mdw/client/mdw_subscription.h>
@@ -116,41 +117,7 @@ public:
 KICOMMON_API MDW_ITEM_REF MdwMemberRef( const MDW_TEAM_LIBRARY& aBinding, const MDW_LIBRARY_MEMBER& aMember );
 
 
-struct KICOMMON_API MDW_MEMBER_ENTRY
-{
-    MDW_LIBRARY_MEMBER member;
-    MDW_LOCK_INFO      lock;
-};
-
-
-/// What the index holds of one library
-struct KICOMMON_API MDW_LIBRARY_LISTING
-{
-    bool                                        team = false;
-    const std::map<wxString, MDW_MEMBER_ENTRY>* members = nullptr; ///< By name, null until the library is listed
-};
-
-
-/**
- * What aListing says of the member aName placed or chosen with the content aDigest. It weighs the member's releases
- * as the placed-part check of Release Design does. Nothing for a library that is no team's. A library not listed
- * yet is UNVERIFIED, and a member the listing lacks is UNKNOWN, never checked in. An empty aDigest knows nothing of
- * the part and is UNKNOWN, as in the runtime.
- */
-KICOMMON_API std::optional<MDW_PART_FACTS> MdwListedFacts( const MDW_LIBRARY_LISTING& aListing, const wxString& aName,
-                                                           const wxString& aDigest );
-
-
-/// MdwListedFacts for a part only chosen, which stands for the member's newest release
-KICOMMON_API std::optional<MDW_PART_FACTS> MdwListedLatestFacts( const MDW_LIBRARY_LISTING& aListing,
-                                                                 const wxString&            aName );
-
-
-/**
- * True when a release of a symbol that names a footprint with aFacts needs the user's say-so, since the footprint was
- * never released or could not be checked. Other conditions only get a note.
- */
-KICOMMON_API bool MdwReleaseNeedsConfirmation( const MDW_PART_FACTS& aFacts );
+// MDW_MEMBER_ENTRY, MDW_LIBRARY_LISTING and MdwListedFacts: <mdw/client/mdw_listed_facts.h>
 
 
 /// The libraries whose listings changed since listeners last heard

@@ -391,6 +391,13 @@ void wxCallAfterCompat( std::function<void()> aFunction, std::weak_ptr<bool> aAl
 }
 
 
+wxEvtHandler* wxTheAppEvtHandlerCompat()
+{
+    static wxEvtHandler* s_handler = new wxEvtHandler();  // Never deleted: it outlives every call
+    return s_handler;
+}
+
+
 wxEvtHandler::~wxEvtHandler()
 {
     KiwxMarkDead( this );

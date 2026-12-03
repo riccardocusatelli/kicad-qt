@@ -65,6 +65,12 @@ public:
     int GetFieldsCount() const { return int( m_fields.size() ); }
 
     void SetStatusWidths( int aNumber, const int* aWidths );
+
+    /// The width given to a field (negative: a stretch factor).
+    int GetStatusWidth( int aField ) const
+    {
+        return aField >= 0 && aField < int( m_fields.size() ) ? m_fields[aField].m_width : 0;
+    }
     void SetStatusStyles( int, const int* ) {}
 
     void SetStatusText( const wxString& aText, int aField = 0 );
@@ -79,6 +85,7 @@ private:
     struct FIELD
     {
         QLabel*               m_label = nullptr;
+        int                   m_width = -1;
         std::vector<wxString> m_stack;
     };
 

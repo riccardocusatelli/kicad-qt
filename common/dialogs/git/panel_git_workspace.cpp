@@ -77,6 +77,13 @@
 #include <tuple>
 #include <utility>
 
+// The application owns some completions; kiwx's application is no event handler (Qt build)
+#ifdef KICAD_WX_FREE
+#define MDW_APP_OWNER wxTheAppEvtHandlerCompat()
+#else
+#define MDW_APP_OWNER wxTheApp
+#endif
+
 
 namespace
 {
@@ -2184,7 +2191,7 @@ void PANEL_GIT_WORKSPACE::checkOut( const wxString& aItemId, const wxString& aDe
 
     // The app owns the completion so the project learns of the new file even if this window closes first
     current->RunAsync<CHECKOUT>(
-            wxTheApp,
+            MDW_APP_OWNER,
             [itemId = aItemId, destination = aDestination, source = MDW_CLIENT::Get().ProjectSource()]()
             {
                 CHECKOUT             checkout;
@@ -2321,7 +2328,7 @@ void PANEL_GIT_WORKSPACE::checkIn( const MDW_CHECKIN_REQUEST& aRequest, const MD
 
     // The app owns the completion so the file's new base is recorded even if this window closes first
     current->RunAsync<CHECKIN>(
-            wxTheApp,
+            MDW_APP_OWNER,
             [request = aRequest, source = MDW_CLIENT::Get().ProjectSource()]()
             {
                 CHECKIN checkin;

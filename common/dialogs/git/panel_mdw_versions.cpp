@@ -26,6 +26,7 @@
 #include <confirm.h>
 #include <diff_merge/merge_dispatch.h>
 #include <eda_base_frame.h>
+#include <kiway.h>
 #include <project.h>
 #include <mdw/client/mdw_paged_read.h>
 #include <mdw/client/mdw_revision_copy.h>

@@ -223,6 +223,9 @@ public:
     /// The entry of an ID (in this menu or its submenus), or nullptr.
     QAction* FindItem( int aId ) const;
 
+    /// The entry of an ID in this menu (wxMenu::FindChildItem()), as a wxMenuItem.
+    wxMenuItem* FindChildItem( int aId ) const { return ACTION_MENU_ITEM( FindItem( aId ) ); }
+
     /// Check (or uncheck) the entry of an ID.
     void Check( int aId, bool aCheck = true );
 

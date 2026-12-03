@@ -73,6 +73,17 @@ public:
     /// Hide the dialog (wxWindow::Hide()).
     void Hide() { hide(); }
 
+    /// Whether the user cancelled (wxProgressDialog::WasCancelled()).
+    bool WasCancelled() const { return wasCanceled(); }
+
+    /// Take the dialog back after a cancel, which it showed (wxProgressDialog::Resume()).
+    void Resume()
+    {
+        reset();
+        m_lastUpdateResult.store( true );
+        show();
+    }
+
     /// Show the dialog again (wxWindow::Show()).
     void Show( bool aShow = true ) { aShow ? show() : hide(); }
 

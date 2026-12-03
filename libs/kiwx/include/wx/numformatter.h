@@ -19,6 +19,9 @@
 
 #pragma once
 
+#include <string>
+#include <type_traits>
+
 /**
  * @file numformatter.h
  * The numbers in the format of the locale (wxNumberFormatter of wxWidgets): the separators of
@@ -63,9 +66,11 @@ public:
         return true;
     }
 
-    static wxString ToString( long aValue, int aStyle = Style_None )
+    /// Any integer, as the overloads of wxWidgets (long, wxLongLong_t, wxULongLong_t)
+    template <typename T, typename = std::enable_if_t<std::is_integral_v<T>>>
+    static wxString ToString( T aValue, int aStyle = Style_None )
     {
-        return wxString::Format( wxS( "%ld" ), aValue );
+        return wxString( std::to_string( aValue ) );
     }
 
     static wxString ToString( double aValue, int aPrecision, int aStyle = Style_None )

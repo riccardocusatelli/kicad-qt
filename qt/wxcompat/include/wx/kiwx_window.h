@@ -423,6 +423,9 @@ public:
 
     /// Resize @a aWindow to the size of the layout; return the size.
     wxSize Fit( wxWidgetArgCompat aWindow );
+
+    /// The size aWindow takes to fit its contents (wxSizer::ComputeFittingWindowSize()).
+    wxSize ComputeFittingWindowSize( wxWidgetArgCompat aWindow );
     void FitInside( wxWidgetArgCompat aWindow ) { Fit( aWindow ); }
 
     /// The minimum size of @a aWindow is the minimum size of the layout.
@@ -596,6 +599,15 @@ public:
     bool Navigate( int aFlags = 1 );
     bool NavigateIn( int aFlags = 1 );
     virtual bool AcceptsFocus() const;
+    virtual bool AcceptsFocusFromKeyboard() const { return AcceptsFocus(); }
+
+    /// The text with its "&" doubled, so a label shows them (wxControl::EscapeMnemonics()).
+    static wxString EscapeMnemonics( const wxString& aText )
+    {
+        wxString escaped( aText );
+        escaped.Replace( wxS( "&" ), wxS( "&&" ) );
+        return escaped;
+    }
 
     /// The window with the keyboard focus (nullptr if none).
     static wxWindow* FindFocus();

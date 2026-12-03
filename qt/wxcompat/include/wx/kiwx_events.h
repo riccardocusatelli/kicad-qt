@@ -1508,6 +1508,13 @@ private:
 };
 
 
+/**
+ * The handler that lives as long as the application, for the code that gives wxTheApp as the owner
+ * of a call (wxWidgets: the application is a handler; kiwx's wxAppConsole is none).
+ */
+KIQT_API wxEvtHandler* wxTheAppEvtHandlerCompat();
+
+
 /// Give an event to a handler later (wxPostEvent()).
 template <typename EVENT>
 inline void wxPostEvent( wxEvtHandler* aHandler, const EVENT& aEvent )

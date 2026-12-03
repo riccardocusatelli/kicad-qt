@@ -72,6 +72,8 @@ void wxStatusBar::SetStatusWidths( int aNumber, const int* aWidths )
         QLabel* label = m_fields[i].m_label;
         int     width = aWidths ? aWidths[i] : -1;
 
+        m_fields[i].m_width = width;
+
         // The widgets are added again with their stretch (QStatusBar has no setter)
         removeWidget( label );
 

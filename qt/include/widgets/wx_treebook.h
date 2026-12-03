@@ -59,6 +59,18 @@ public:
 
     /// The page, or the contents of a lazy page (nullptr when not made yet).
     wxWindow* GetResolvedPage( size_t aPage );
+
+    /// The position of the page aPage (or of the lazy page it is the contents of), else wxNOT_FOUND.
+    int FindPage( const wxWindow* aPage )
+    {
+        for( size_t ii = 0; aPage && ii < GetPageCount(); ++ii )
+        {
+            if( GetPage( ii ) == aPage || GetResolvedPage( ii ) == aPage )
+                return int( ii );
+        }
+
+        return wxNOT_FOUND;
+    }
 };
 
 #endif // WX_TREEBOOK_H
