@@ -25,6 +25,8 @@
 
 #include <kiplatform/ui.h>
 
+#include <wx/kiwx_dataview.h>
+
 #include <QAbstractScrollArea>
 #include <QApplication>
 #include <QCursor>
@@ -263,4 +265,10 @@ wxSize KIPLATFORM::UI::GetUnobscuredSize( wxWidgetArgCompat aWidget )
         return wxSize( area->viewport()->width(), area->viewport()->height() );
 
     return wxSize( aWindow->width(), aWindow->height() );
+}
+
+
+int KIPLATFORM::UI::GetColumnWidth( const wxDataViewColumn* aColumn )
+{
+    return aColumn ? aColumn->GetWidth() : 0;
 }

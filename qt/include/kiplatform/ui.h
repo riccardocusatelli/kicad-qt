@@ -35,6 +35,7 @@
 
 class QColor;
 class QTreeView;
+class wxDataViewColumn;
 
 class QWidget;
 
@@ -182,6 +183,9 @@ namespace KIPLATFORM
 
         /// The background color of the dialogs.
         KIQT_API QColor GetDialogBGColour();
+
+        /// The width last asked of aColumn (wxWidgets: what wxGTK reports lags a SetWidth).
+        KIQT_API int GetColumnWidth( const wxDataViewColumn* aColumn );
 
         /// The size of the visible part of a window (the viewport of a scroll area).
         KIQT_API wxSize GetUnobscuredSize( wxWidgetArgCompat aWindow );

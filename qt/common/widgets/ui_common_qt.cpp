@@ -49,6 +49,7 @@
 #include <string_utils.h>
 #include <wx/kiwx_gui.h>
 #include <wx/kiwx_menu.h>
+#include <wx/settings.h>
 
 #include <qt_strings.h>
 #include <qt_ui.h>
@@ -83,6 +84,17 @@ wxFont KIUI::GetMonospacedUIFont( int aRelativeSize )
         font.setPointSizeF( font.pointSizeF() + aRelativeSize );
 
     return font;
+}
+
+
+wxColour KIUI::GetBackgroundColour( wxWindow* aWindow )
+{
+    wxColour bg = aWindow->GetBackgroundColour();
+
+    if( bg.IsOk() && bg.Alpha() != wxALPHA_TRANSPARENT )
+        return bg;
+
+    return wxSystemSettings::GetColour( wxSYS_COLOUR_BTNFACE );
 }
 
 

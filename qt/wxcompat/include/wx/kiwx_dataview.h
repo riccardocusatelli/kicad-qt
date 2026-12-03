@@ -717,6 +717,9 @@ public:
     virtual bool DeleteColumn( wxDataViewColumn* aColumn );
     virtual bool ClearColumns();
     unsigned int GetColumnCount() const { return unsigned( m_columns.size() ); }
+
+    /// The window of the rows (wxWidgets: the main window, under the header): the control itself.
+    wxWindow* GetMainWindow() { return this; }
     wxDataViewColumn* GetColumn( unsigned int aPos ) const;
     int GetColumnPosition( const wxDataViewColumn* aColumn ) const;
     wxDataViewColumn* GetSortingColumn() const;

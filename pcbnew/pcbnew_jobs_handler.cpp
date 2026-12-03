@@ -26,7 +26,6 @@
 #include <wx/ffile.h>
 #include <raster_image.h>
 #include <wx/dir.h>
-#include <wx/filedlg.h>
 #include <wx/zipstrm.h>
 #include <wx/filename.h>
 #include <wx/scopeguard.h>
@@ -129,11 +128,12 @@
 #include <reporter.h>
 #include <scoped_set_reset.h>
 #include <progress_reporter.h>
+#if !defined( KICAD_WX_FREE ) || defined( KICAD_JOBS_GUI )
 #include <widgets/wx_progress_reporters.h>
+#endif
 #include <wildcards_and_files_ext.h>
 #include <export_vrml.h>
 #include <kiplatform/io.h>
-#include <kiplatform/ui.h>
 #include <settings/settings_manager.h>
 #include <pcb_io/ipc2581/ipc2581_export_job.h>
 #include <pcb_io/odbpp/odb_export_job.h>

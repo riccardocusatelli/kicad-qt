@@ -362,12 +362,9 @@ SCHEMATIC* EESCHEMA_HELPERS::LoadSchematic( const wxString& aFileName,
 
     schematic->ConnectionGraph()->Reset();
 
-    TOOL_MANAGER toolManager;
-    toolManager.SetEnvironment( schematic.get(), nullptr, nullptr, Kiface().KifaceSettings(), nullptr );
-
     if( aCalculateConnectivity )
     {
-        SCH_COMMIT dummyCommit( &toolManager );
+        SCH_COMMIT dummyCommit;
         schematic->CleanUpConnections( &dummyCommit, GLOBAL_CLEANUP );
         dummyCommit.Push( _( "Schematic Cleanup" ), SKIP_UNDO | SKIP_CONNECTIVITY | DELETE_REMOVED_ITEMS );
     }

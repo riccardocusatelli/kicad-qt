@@ -618,6 +618,21 @@ public:
 
     bool HasClientObjectData() const { return !m_clientObjectsCompat.empty(); }
 
+    /// Whether any item carries client data, typed or not (wxWidgets: a client data type is set)
+    bool HasClientData() const
+    {
+        if( HasClientObjectData() )
+            return true;
+
+        for( unsigned int ii = 0; ii < GetCount(); ++ii )
+        {
+            if( GetClientData( ii ) )
+                return true;
+        }
+
+        return false;
+    }
+
     using wxWindowCompat<QT>::GetClientData;
     using wxWindowCompat<QT>::SetClientData;
 

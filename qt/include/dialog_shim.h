@@ -279,6 +279,12 @@ protected:
     /// A control changed by the code (wxWidgets: a step of the undo of the dialog).
     void recordControlChange( wxWindow* aCtrl ) {}
 
+    /**
+     * Bring aCtrl into view before the undo of the dialog changes it (wxWidgets). The widgets of
+     * Qt keep their own undo, so nothing calls it here.
+     */
+    virtual bool showHistoryControl( wxWindow* aCtrl ) { return true; }
+
     /// Forget the unit binders of a window and of its children.
     void unregisterUnitBinders( wxWindow* aWindow );
 

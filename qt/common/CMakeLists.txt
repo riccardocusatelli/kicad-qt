@@ -331,6 +331,21 @@ kiqt_generate_fbp_compat( KIQT_COMMON_COMPAT_FBP_SRCS
     ${CMAKE_SOURCE_DIR}/common/dialogs/git/panel_git_repository_base.fbp
     ${CMAKE_SOURCE_DIR}/common/dialogs/git/panel_git_stashes_base.fbp
     ${CMAKE_SOURCE_DIR}/common/dialogs/git/panel_git_tags_base.fbp
+
+    # the team libraries and workspaces (MDW) of KiCad master
+    ${CMAKE_SOURCE_DIR}/common/dialogs/dialog_library_source_setup_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/dialog_mdw_library_checkin_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/dialog_mdw_release_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/dialog_workspace_config_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/dialog_mdw_change_orders_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/dialog_mdw_design_release_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/dialog_mdw_part_history_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/dialog_mdw_record_exception_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/dialog_mdw_sign_in_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/panel_git_workspace_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/git/panel_mdw_versions_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/panel_data_collection_base.fbp
+    ${CMAKE_SOURCE_DIR}/common/dialogs/panel_workspace_settings_base.fbp
     )
 
 set( KIQT_COMMON_COMPAT_SRCS
@@ -477,6 +492,40 @@ set( KIQT_COMMON_COMPAT_SRCS
     widgets/wx_debounced_action.cpp
     preview_items/ellipse_assistant.cpp
     preview_items/ellipse_geom_manager.cpp
+
+    # the team libraries and workspaces (MDW) of KiCad master
+    dialogs/git/workspace_item_files.cpp
+    dialogs/git/workspace_listing.cpp
+    dialogs/dialog_mdw_release.cpp
+    dialogs/mdw_library_checkin_rows.cpp
+    dialogs/git/workspace_search_query.cpp
+    dialogs/git/workspace_detail.cpp
+    dialogs/git/workspace_tree.cpp
+    widgets/mdw_change_orders.cpp
+    widgets/mdw_document_tracker.cpp
+    widgets/mdw_editing.cpp
+    widgets/mdw_status_pill.cpp
+    widgets/mdw_member_index.cpp
+    widgets/mdw_part_controller.cpp
+    widgets/mdw_part_state.cpp
+    dialogs/git/dialog_mdw_design_release.cpp
+    dialogs/git/mdw_design_parts.cpp
+    dialogs/git/dialog_mdw_change_orders.cpp
+    dialogs/git/dialog_design_workspace.cpp
+    dialogs/git/panel_git_workspace.cpp
+    dialogs/git/dialog_mdw_part_history.cpp
+    dialogs/git/panel_mdw_versions.cpp
+    dialogs/git/workspace_tree_model.cpp
+    dialogs/git/mdw_connection_prompt.cpp
+    dialogs/dialog_library_source_setup.cpp
+    dialogs/dialog_mdw_library_checkin.cpp
+    dialogs/dialog_workspace_config.cpp
+    widgets/mdw_library_notice.cpp
+    widgets/mdw_part_actions.cpp
+    widgets/mdw_workspace_strip.cpp
+    dialogs/panel_workspace_settings.cpp
+    dialogs/panel_data_collection.cpp
+    widgets/mdw_save_prompt.cpp
     )
 
 list( TRANSFORM KIQT_COMMON_COMPAT_SRCS PREPEND ${CMAKE_SOURCE_DIR}/common/ )

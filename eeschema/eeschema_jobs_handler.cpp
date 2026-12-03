@@ -81,7 +81,9 @@
 #include <drawing_sheet/ds_data_model.h>
 #include <paths.h>
 #include <reporter.h>
+#if !defined( KICAD_WX_FREE ) || defined( KICAD_JOBS_GUI )
 #include <widgets/wx_progress_reporters.h>
+#endif
 #include <scoped_set_reset.h>
 #include <string_utils.h>
 
@@ -105,7 +107,6 @@
 #include <fields_data_model.h>
 
 #include <project_sch.h>
-#include <wx/app.h>
 
 #include <libraries/symbol_library_adapter.h>
 #include <core/ki_assert.h>

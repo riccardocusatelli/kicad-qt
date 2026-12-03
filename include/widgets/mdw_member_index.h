@@ -43,7 +43,6 @@
 #include <mdw/client/mdw_op.h>
 #include <mdw/client/mdw_subscription.h>
 
-#include <wx/event.h>
 #include <wx/string.h>
 
 #include <functional>
@@ -55,6 +54,7 @@
 
 class LIB_ID;
 class LIBRARY_TABLE_ROW;
+class wxEvtHandler;
 class wxTimer;
 class wxWindow;
 class MDW_LIBRARY_SOURCES;
@@ -260,7 +260,7 @@ private:
     void     queueNotify();
     void     flushNotify();
 
-    wxEvtHandler                                         m_owner;
+    std::unique_ptr<wxEvtHandler>                        m_owner; ///< Queues this index's calls; held, as kiwx has no GUI
     std::map<wxString, std::unique_ptr<LIBRARY>>         m_libraries;
     std::map<wxString, LIBRARY*>                         m_lastListed; ///< Each library's newest listed snapshot
     std::map<wxString, std::unique_ptr<SOURCE_LOCKS>>    m_locks;      ///< By source locator

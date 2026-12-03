@@ -32,6 +32,7 @@
 class wxFont;
 
 class wxBitmapBundle;
+class wxColour;
 class wxHyperlinkCtrl;
 class wxSize;
 class wxTextCtrl;
@@ -70,7 +71,7 @@ KIQT_COMMON_API wxFont GetSmallInfoFont( wxWindow* aWindow );
 KIQT_COMMON_API wxFont GetDockedPaneFont( wxWindow* aWindow );
 KIQT_COMMON_API wxFont GetStatusFont( wxWindow* aWindow );
 
-KICOMMON_API wxColour GetBackgroundColour( wxWindow* aWindow );
+KIQT_COMMON_API wxColour GetBackgroundColour( wxWindow* aWindow );
 
 /**
  * Set the minimum pixel width on a text control in order to make a text

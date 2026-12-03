@@ -22,6 +22,7 @@
 
 #include <cli/exit_codes.h>
 #include <jobs/job_export_pcb_hyperlynx.h>
+#include <kiway_services.h>
 #include <string_utils.h>
 #include <wx/crt.h>
 
@@ -35,7 +36,7 @@ CLI::PCB_EXPORT_HYPERLYNX_COMMAND::PCB_EXPORT_HYPERLYNX_COMMAND() :
 }
 
 
-int CLI::PCB_EXPORT_HYPERLYNX_COMMAND::doPerform( KIWAY& aKiway )
+int CLI::PCB_EXPORT_HYPERLYNX_COMMAND::doPerform( KIWAY_SERVICES& aKiway )
 {
     std::unique_ptr<JOB_EXPORT_PCB_HYPERLYNX> hyperlynxJob( new JOB_EXPORT_PCB_HYPERLYNX() );
 

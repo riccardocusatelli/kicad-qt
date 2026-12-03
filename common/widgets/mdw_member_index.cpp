@@ -40,6 +40,7 @@
 #include <algorithm>
 #include <set>
 
+#include <wx/event.h>
 #include <wx/intl.h>
 #include <wx/timer.h>
 #include <wx/app.h>
@@ -199,6 +200,7 @@ MDW_MEMBER_INDEX::MDW_MEMBER_INDEX() :
 
 
 MDW_MEMBER_INDEX::MDW_MEMBER_INDEX( FIND_SOURCE aFindSource, CONNECTIONS aConnections ) :
+        m_owner( std::make_unique<wxEvtHandler>() ),
         m_findSource( std::move( aFindSource ) ),
         m_subscribeConnections( std::move( aConnections ) )
 {
@@ -441,7 +443,7 @@ void MDW_MEMBER_INDEX::forget( const wxString& aLocator, const wxString& aLibrar
     if( !m_relistQueued )
     {
         m_relistQueued = true;
-        m_owner.CallAfter(
+        m_owner->CallAfter(
                 [this]()
                 {
                     relistDirty();
@@ -515,7 +517,7 @@ void MDW_MEMBER_INDEX::subscribe()
 {
     if( !m_events.IsActive() )
     {
-        m_events = MDW_CLIENT::Get().Subscribe( &m_owner,
+        m_events = MDW_CLIENT::Get().Subscribe( m_owner.get(),
                 [this]( const MDW_EVENT& aEvent )
                 {
                     onEvent( aEvent );
@@ -525,7 +527,7 @@ void MDW_MEMBER_INDEX::subscribe()
     // A library connected after the tree was built is only shown once readers look again
     if( !m_connections.IsActive() && m_subscribeConnections )
     {
-        m_connections = m_subscribeConnections( &m_owner,
+        m_connections = m_subscribeConnections( m_owner.get(),
                 [this]( const wxString& )
                 {
                     notifyAll();
@@ -818,7 +820,7 @@ void MDW_MEMBER_INDEX::queueNotify()
     if( !m_notifyQueued )
     {
         m_notifyQueued = true;
-        m_owner.CallAfter(
+        m_owner->CallAfter(
                 [this]()
                 {
                     flushNotify();
