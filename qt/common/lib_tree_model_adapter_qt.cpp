@@ -28,12 +28,21 @@
 
 #include <lib_tree_model_adapter.h>
 
+#include <algorithm>
+#include <set>
+#include <utility>
+
 #include <QFont>
 #include <QFontMetrics>
 #include <QHeaderView>
+#include <QScrollBar>
+#include <QStyle>
 #include <QTreeView>
 
 #include <eda_base_frame.h>
+#include <i18n_utility.h>
+#include <mdw/client/mdw_library_sources.h>
+#include <widgets/mdw_member_index.h>
 #include <settings/app_settings.h>
 #include <core/ki_assert.h>
 #include <qt_strings.h>
@@ -412,6 +421,14 @@ bool LIB_TREE_MODEL_ADAPTER::GetAttr( const wxDataViewItem& aItem, unsigned int 
     LIB_TREE_NODE* node = ToNode( aItem );
     KI_CHECK( node, false );
 
+    if( node->m_Unavailable )
+    {
+        if( m_widget )
+            aAttr.SetColour( wxColour( m_widget->palette().color( QPalette::Disabled, QPalette::Text ).rgba() ) );
+
+        return m_widget != nullptr;
+    }
+
     if( node->m_Type == LIB_TREE_NODE::TYPE::ITEM )
     {
         if( !node->m_IsRoot && aCol == 0 )
@@ -502,6 +519,21 @@ QVariant LIB_TREE_MODEL_ADAPTER::data( const QModelIndex& aIndex, int aRole ) co
         if( aIndex.column() == NAME_COL && !node->m_Desc.IsEmpty() )
             return ToQString( node->m_Desc );
 
+        // The full lifecycle state of a column too narrow to show it
+        if( m_widget && m_colIdxMap.count( aIndex.column() )
+            && m_colIdxMap.at( aIndex.column() ) == _HKI( "Lifecycle" ) )
+        {
+            auto field = node->m_Fields.find( _HKI( "Lifecycle" ) );
+
+            if( field != node->m_Fields.end() && !field->second.IsEmpty() )
+            {
+                wxString state = cellText( field->second );
+
+                if( cellWidth( state ) > m_widget->header()->sectionSize( aIndex.column() ) )
+                    return ToQString( state );
+            }
+        }
+
         return QVariant();
 
     case Qt::FontRole:
@@ -575,4 +607,141 @@ void LIB_TREE_MODEL_ADAPTER::ensureVisible( const LIB_TREE_NODE* aNode )
 {
     if( m_widget )
         m_widget->scrollTo( ToIndex( aNode ) );
+}
+
+
+void LIB_TREE_MODEL_ADAPTER::RefillGroup( LIB_TREE_NODE_LIBRARY&                               aGroup,
+                                          const std::function<void( LIB_TREE_NODE_LIBRARY& )>& aFill )
+{
+    KI_CHECK( aGroup.m_IsExternalResultsGroup, /* void */ );
+
+    // The selection may be a row about to be deleted; see UpdateSearchString
+    if( m_widget && m_widget->selectionModel() )
+        m_widget->selectionModel()->clearSelection();
+
+    ResetTreeView reset( *this );
+
+    aGroup.m_Children.clear();
+    aFill( aGroup );
+    aGroup.AssignIntrinsicRanks( m_shownColumns );
+    aGroup.UpdateScore( {}, m_filter );
+    aGroup.SortNodes( m_sort_mode == BEST_MATCH );
+}
+
+
+void LIB_TREE_MODEL_ADAPTER::FitOfferedColumn()
+{
+    // Only a tree on screen has the width its pane gives it
+    if( !m_widget || !m_widget->isVisible() )
+        return;
+
+    if( m_fitOffered )
+    {
+        const auto [header, after] = *std::exchange( m_fitOffered, std::nullopt );
+        m_autoFit = AUTO_FIT{ header, after, 0, 0, mayNarrow( header, after ) };
+        m_cellsChanged = false;
+    }
+    else if( !m_autoFit || !std::exchange( m_cellsChanged, false ) )
+    {
+        return;
+    }
+
+    auto before = m_colNameMap.find( m_autoFit->after );
+    auto offered = m_colNameMap.find( m_autoFit->header );
+
+    if( before == m_colNameMap.end() || offered == m_colNameMap.end() || !before->second || !offered->second )
+    {
+        m_autoFit.reset();
+        return;
+    }
+
+    QHeaderView* header = m_widget->header();
+    const int    beforeIdx = before->second->index;
+    const int    offeredIdx = offered->second->index;
+
+    if( m_autoFit->width != 0
+        && ( header->sectionSize( offeredIdx ) != m_autoFit->width
+             || header->sectionSize( beforeIdx ) != m_autoFit->afterWidth ) )
+    {
+        // The fit follows states as they land until the user sizes either column
+        m_autoFit.reset();
+        return;
+    }
+
+    // Recently Used and Already Placed can bring in a scrollbar after the fit, which must not clip the column
+    const int           scrollbar = m_widget->style()->pixelMetric( QStyle::PM_ScrollBarExtent, nullptr, m_widget );
+    const int           shownAfter = header->sectionSize( beforeIdx );
+    const int           minWidth = header->minimumSectionSize();
+    const FITTED_WIDTHS fitted = FitWidths( m_widget->viewport()->width(), scrollbar, widestCell( m_autoFit->header ),
+                                            minWidth, shownAfter, minWidth, m_autoFit->narrowAfter );
+
+    m_colWidths[m_autoFit->header] = fitted.offered;
+    m_cfg.auto_widths[m_autoFit->header] = fitted.offered;
+    header->resizeSection( offeredIdx, fitted.offered );
+
+    if( m_autoFit->narrowAfter )
+    {
+        if( fitted.after != shownAfter )
+        {
+            m_colWidths[m_autoFit->after] = fitted.after;
+            header->resizeSection( beforeIdx, fitted.after );
+        }
+
+        // Once saved, a default width the fit left alone would otherwise read as the user's
+        m_cfg.auto_widths[m_autoFit->after] = fitted.after;
+    }
+
+    m_autoFit->width = fitted.offered;
+    m_autoFit->afterWidth = fitted.after;
+}
+
+
+int LIB_TREE_MODEL_ADAPTER::cellWidth( const wxString& aText ) const
+{
+    // Errs wide of any platform's cell padding, so an ellipsized state always gets its tooltip
+    QFontMetrics metrics( m_widget ? m_widget->font() : QFont() );
+
+    return metrics.horizontalAdvance( ToQString( aText ) ) + 16;
+}
+
+
+int LIB_TREE_MODEL_ADAPTER::widestCell( const wxString& aHeader ) const
+{
+    // Cells repeat a handful of states, so each distinct text is measured once
+    std::set<wxString> texts;
+
+    for( const std::unique_ptr<LIB_TREE_NODE>& lib : m_tree.m_Children )
+    {
+        for( const std::unique_ptr<LIB_TREE_NODE>& node : lib->m_Children )
+            texts.insert( fieldText( *node, aHeader ) );
+    }
+
+    int widest = 0;
+
+    for( const wxString& text : texts )
+    {
+        if( !text.IsEmpty() )
+            widest = std::max( widest, cellWidth( cellText( text ) ) );
+    }
+
+    return widest;
+}
+
+
+void LIB_TREE_MODEL_ADAPTER::FollowLifecycle()
+{
+    if( m_lifecycleListener || !libraryType() || !MDW_LIBRARY_SOURCES::TeamLibrariesEnabled() )
+        return;
+
+    m_lifecycleListener = MDW_MEMBER_INDEX::Get().Listen(
+            [this]( const MDW_MEMBER_CHANGES& aChanges )
+            {
+                RefreshLifecycle( aChanges );
+
+                if( m_widget )
+                {
+                    createMissingColumns();
+                    m_widget->viewport()->update();
+                }
+            } );
 }

@@ -168,10 +168,30 @@ public:
      */
     void Regenerate( bool aKeepState );
 
+    /// Called after a regeneration whose search text differs from the last one reported
+    void SetQueryChangedHandler( std::function<void( const wxString& aQuery )> aHandler )
+    {
+        m_queryChanged = std::move( aHandler );
+    }
+
+    /**
+     * Replace the rows of an external results group, keeping the expanded libraries and a
+     * selection outside the group, and expand the group when it has rows.
+     */
+    void RefillGroup( LIB_TREE_NODE_LIBRARY& aGroup, const std::function<void( LIB_TREE_NODE_LIBRARY& )>& aFill );
+
+    HTML_WINDOW* GetDetailsCtrl() const { return m_details_ctrl; }
+
     /**
      * Refresh the tree (mainly to update highlighting and asterisking)
      */
     void RefreshLibTree();
+
+    /**
+     * Refresh the tree after row fields changed. An active filter is run again so rows enter or leave it, and the
+     * selection is kept.
+     */
+    void RefreshFiltered();
 
     /// No painting until Thaw() (the changes of the tree paint as a single final state).
     void Freeze() { setUpdatesEnabled( false ); }
@@ -220,6 +240,9 @@ protected:
     void centerIfValid( const QModelIndex& aTreeId );
 
     void expandIfValid( const QModelIndex& aTreeId );
+
+    /// Open every outside-search group that has rows, since nothing local decides whether to show them
+    void expandResultsGroups();
 
     /**
      * Post a wxEVT_DATAVIEW_SELECTION_CHANGED to notify the selection handler that a new
@@ -315,6 +338,9 @@ protected:
 
     std::function<void()> m_selectedHandler;
     std::function<void()> m_chosenHandler;
+
+    std::function<void( const wxString& )> m_queryChanged;
+    wxString                               m_reportedQuery;
 };
 
 /// The user selected an item of the tree (the windows that contain the tree get it).

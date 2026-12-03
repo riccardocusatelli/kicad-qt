@@ -28,6 +28,8 @@
 #include <QApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
+#include <QPointer>
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
@@ -122,6 +124,10 @@ void WX_INFOBAR::ShowMessage( const wxString& aMessage, int aFlags )
 
     m_updateLock = true;
 
+    // What waited on the message being replaced has nothing left to wait for
+    if( isVisible() )
+        m_afterDismiss.clear();
+
     m_message = aMessage;
     m_message.Trim();
 
@@ -146,6 +152,7 @@ void WX_INFOBAR::ShowMessage( const wxString& aMessage, int aFlags )
     }
 
     m_text->setText( ToQString( m_message ) );
+    m_text->setToolTip( ToQString( m_message ) );
     show();
 
     if( m_showTime > 0 )
@@ -181,11 +188,33 @@ void WX_INFOBAR::Dismiss()
 
     m_showTimer.Stop();
     hide();
+    m_text->setToolTip( QString() );
 
     if( m_callback )
         (*m_callback)();
 
     m_updateLock = false;
+
+    // Queued, since the dismissal may be inside a handler of the message being dismissed; the
+    // infobar is the context, so nothing runs once it is destroyed
+    if( !m_afterDismiss.empty() )
+    {
+        QPointer<WX_INFOBAR> bar( this );
+
+        QMetaObject::invokeMethod(
+                this,
+                [bar, pending = std::exchange( m_afterDismiss, {} )]()
+                {
+                    for( const std::function<void()>& fn : pending )
+                    {
+                        if( !bar )
+                            return;
+
+                        fn();
+                    }
+                },
+                Qt::QueuedConnection );
+    }
 }
 
 
@@ -208,6 +237,40 @@ void WX_INFOBAR::AddButton( const wxString& aLabel, std::function<void()> aCallb
                       {
                           if( aCallback )
                               aCallback();
+                      } );
+
+    AddButton( button );
+}
+
+
+void WX_INFOBAR::AddMenuLink( const wxString& aLinkText, const std::vector<MENU_LINK_ITEM>& aItems )
+{
+    QToolButton* button = new QToolButton( this );
+    button->setText( ToQString( aLinkText + wxS( " \u25BC" ) ) );
+    button->setAutoRaise( true );
+    button->setCursor( Qt::PointingHandCursor );
+
+    QObject::connect( button, &QToolButton::clicked, this,
+                      [button, aItems]()
+                      {
+                          QMenu menu( button );
+                          int   chosen = -1;
+
+                          for( size_t ii = 0; ii < aItems.size(); ++ii )
+                          {
+                              QAction* action = menu.addAction( ToQString( aItems[ii].first ) );
+                              QObject::connect( action, &QAction::triggered, &menu,
+                                                [&chosen, ii]() { chosen = static_cast<int>( ii ); } );
+                          }
+
+                          menu.exec( button->mapToGlobal( QPoint( 0, button->height() ) ) );
+
+                          if( chosen < 0 || chosen >= static_cast<int>( aItems.size() ) )
+                              return;
+
+                          // Copied, since the entry may rebuild the infobar and free this handler
+                          std::function<void()> run = aItems[chosen].second;
+                          run();
                       } );
 
     AddButton( button );

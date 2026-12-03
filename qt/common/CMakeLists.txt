@@ -656,7 +656,6 @@ target_sources( kiqt_common PRIVATE
     ${CMAKE_SOURCE_DIR}/common/api/api_plugin.cpp
     ${CMAKE_SOURCE_DIR}/common/api/api_plugin_manager.cpp
     ${CMAKE_SOURCE_DIR}/common/api/api_server.cpp
-    ${CMAKE_SOURCE_DIR}/common/api/api_task_gui_reporter.cpp
     ${CMAKE_SOURCE_DIR}/common/api/api_task_scheduler.cpp
     ${CMAKE_SOURCE_DIR}/common/api/cross_probe_client.cpp
     ${CMAKE_SOURCE_DIR}/common/api/python_manager.cpp

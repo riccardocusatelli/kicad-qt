@@ -46,6 +46,7 @@
 #include <QMouseEvent>
 #include <QScreen>
 #include <QScrollBar>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QTreeView>
 #include <QUrl>
@@ -265,6 +266,13 @@ LIB_TREE::LIB_TREE( QWidget* aParent, const wxString& aRecentSearchesKey,
     m_hoverTimer = new QTimer( this );
     m_hoverTimer->setSingleShot( true );
     QObject::connect( m_hoverTimer, &QTimer::timeout, this, [this]() { onHoverTimer(); } );
+
+    // The columns offered once their data lands are fitted once the tree is on screen (the idle
+    // events of the wxWidgets build); a fit with nothing pending returns at once
+    QTimer* fitTimer = new QTimer( this );
+    fitTimer->setInterval( 300 );
+    QObject::connect( fitTimer, &QTimer::timeout, this, [this]() { m_adapter->FitOfferedColumn(); } );
+    fitTimer->start();
 
     m_tree_ctrl->setMouseTracking( true );
     m_tree_ctrl->viewport()->setMouseTracking( true );
@@ -750,12 +758,108 @@ void LIB_TREE::Regenerate( bool aKeepState )
     // Restore the state
     if( aKeepState )
         setState( current );
+
+    expandResultsGroups();
+
+    wxString filter = GetSearchString();
+
+    if( m_queryChanged && filter != m_reportedQuery )
+    {
+        m_reportedQuery = filter;
+        m_queryChanged( filter );
+    }
+}
+
+
+void LIB_TREE::RefillGroup( LIB_TREE_NODE_LIBRARY& aGroup, const std::function<void( LIB_TREE_NODE_LIBRARY& )>& aFill )
+{
+    STATE          current = getState();
+    LIB_TREE_NODE* selected = GetCurrentTreeNode();
+    LIB_TREE_NODE* selectedGroup = selected;
+
+    while( selectedGroup && selectedGroup->m_Type != LIB_TREE_NODE::TYPE::LIBRARY )
+        selectedGroup = selectedGroup->m_Parent;
+
+    {
+        // The selection only blinks, so a pending choice must not see it
+        QSignalBlocker blocker( m_tree_ctrl->selectionModel() );
+
+        m_adapter->RefillGroup( aGroup, aFill );
+        setState( current );
+
+        // getState cannot name a row in another outside-search group, though the row survives the refill
+        if( selectedGroup && selectedGroup != &aGroup && selectedGroup->m_IsExternalResultsGroup )
+        {
+            QModelIndex index = m_adapter->ToIndex( selected );
+
+            if( index.isValid() )
+            {
+                m_tree_ctrl->setCurrentIndex( index );
+                m_tree_ctrl->selectionModel()->select( index, QItemSelectionModel::ClearAndSelect
+                                                                      | QItemSelectionModel::Rows );
+            }
+        }
+    }
+
+    // The selection may have changed while the blocker hid it
+    m_tree_ctrl->viewport()->update();
+
+    // The selected row itself was replaced
+    if( selectedGroup == &aGroup )
+        postPreselectEvent();
+
+    expandResultsGroups();
+}
+
+
+void LIB_TREE::expandResultsGroups()
+{
+    for( int row = 0; row < m_adapter->rowCount(); ++row )
+    {
+        QModelIndex    item = m_adapter->index( row, 0 );
+        LIB_TREE_NODE* group = m_adapter->GetTreeNodeFor( item );
+
+        if( group && group->m_IsExternalResultsGroup && !group->m_Children.empty() )
+            m_tree_ctrl->expand( item );
+    }
 }
 
 
 void LIB_TREE::RefreshLibTree()
 {
     m_adapter->RefreshTree();
+}
+
+
+void LIB_TREE::RefreshFiltered()
+{
+    if( !m_query_ctrl || m_query_ctrl->text().isEmpty() )
+    {
+        RefreshLibTree();
+        return;
+    }
+
+    std::vector<LIB_ID> selection;
+    GetSelectedLibIds( selection );
+
+    Regenerate( true );
+
+    // Regenerate keeps one row at most and selects the best match when nothing was selected
+    QItemSelection items;
+
+    for( const LIB_ID& libId : selection )
+    {
+        QModelIndex index = m_adapter->ToIndex( m_adapter->FindItem( libId ) );
+
+        if( index.isValid() )
+            items.select( index, index );
+    }
+
+    if( !items.isEmpty() )
+    {
+        m_tree_ctrl->selectionModel()->select( items, QItemSelectionModel::ClearAndSelect
+                                                              | QItemSelectionModel::Rows );
+    }
 }
 
 
@@ -844,7 +948,14 @@ LIB_TREE::STATE LIB_TREE::getState() const
             state.expanded.push_back( m_adapter->GetTreeNodeFor( item ) );
     }
 
-    state.selection = GetSelectedLibId();
+    LIB_TREE_NODE* group = GetCurrentTreeNode();
+
+    while( group && group->m_Type != LIB_TREE_NODE::TYPE::LIBRARY )
+        group = group->m_Parent;
+
+    // A row of an outside search shares its LIB_ID with the library copy, which is all setState can find
+    if( !group || !group->m_IsExternalResultsGroup )
+        state.selection = GetSelectedLibId();
 
     return state;
 }

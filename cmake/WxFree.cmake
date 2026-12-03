@@ -207,6 +207,9 @@ function( kicad_wx_free_restrict_targets )
         kitess              # the GLU tessellator itself, without OpenGL (KICAD_HEADLESS_ONLY)
         kicad-cli
         kicommon_model
+        kigit               # the git library of kicommon_model and of the MDW git backend
+        mdw_runtime         # the MDW (team libraries) runtime of kicommon_model
+        kicad-mdw-git       # the git backend of MDW, a program of its own
         gal_model           # with the raster Cairo GAL of the Qt canvas
         eeschema_cli_kiface eeschema_cli_kiface_archive
         pcbnew_cli_kiface pcbnew_cli_kiface_archive

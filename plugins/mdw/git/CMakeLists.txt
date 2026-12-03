@@ -16,7 +16,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # The backend runs without a GUI, so it takes wxBase alone
-find_package( wxWidgets 3.2.0 COMPONENTS base REQUIRED )
+if( NOT KICAD_WX_FREE )
+    find_package( wxWidgets 3.2.0 COMPONENTS base REQUIRED )
+endif()
 
 # The manifest makes the backend long path aware, so a library member past MAX_PATH checks out
 if( WIN32 )

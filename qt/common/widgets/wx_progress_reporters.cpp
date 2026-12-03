@@ -42,7 +42,8 @@ WX_PROGRESS_REPORTER::WX_PROGRESS_REPORTER( wxWidgetArgCompat aParent, const wxS
         QProgressDialog( aParent ),
         m_updateThrottle( std::chrono::milliseconds( 100 ) ),
         m_lastUpdateResult( true ),
-        m_indeterminate( false )
+        m_indeterminate( false ),
+        m_shownPhase( -1 )
 {
     setWindowTitle( ToQString( aTitle ) );
     setRange( 0, 1000 );
@@ -87,13 +88,48 @@ void WX_PROGRESS_REPORTER::ReportIndeterminate( const wxString& aMessage )
 }
 
 
+void WX_PROGRESS_REPORTER::PinMessage( const wxString& aMessage )
+{
+    std::lock_guard<std::mutex> guard( m_mutex );
+
+    m_messageChanged = m_rptMessage != aMessage;
+    m_rptMessage = aMessage;
+    m_messagePinned = true;
+}
+
+
+void WX_PROGRESS_REPORTER::UnpinMessage()
+{
+    std::lock_guard<std::mutex> guard( m_mutex );
+
+    m_messagePinned = false;
+}
+
+
+void WX_PROGRESS_REPORTER::Report( const wxString& aMessage )
+{
+    // Checked and written under one lock, so a worker's report cannot land after a pin
+    std::lock_guard<std::mutex> guard( m_mutex );
+
+    if( m_messagePinned )
+        return;
+
+    m_messageChanged = m_rptMessage != aMessage;
+    m_rptMessage = aMessage;
+}
+
+
 bool WX_PROGRESS_REPORTER::updateUI()
 {
-    if( !shouldRefresh( m_progress.load(), m_maxProgress.load(), m_phase.load(), m_numPhases.load(),
-                        m_updateThrottle ) )
+    const int phase = m_phase.load();
+
+    if( !shouldRefresh( m_progress.load(), m_maxProgress.load(), phase, m_numPhases.load(), m_shownPhase.load(),
+                        m_refreshOnPhaseChange, m_updateThrottle ) )
     {
         return !m_cancelled.load() && m_lastUpdateResult.load();
     }
+
+    m_shownPhase.store( phase );
 
     int cur = CurrentProgress();
 
@@ -110,8 +146,9 @@ bool WX_PROGRESS_REPORTER::updateUI()
     }
 
     // A phase whose total is not known yet shows a busy bar, so that the work is still seen
-    // going on
-    const int maxValue = m_indeterminate.load() ? 0 : 1000;
+    // going on.  Past the declared phases the maximum would finish the dialog early and hide its
+    // Cancel button.
+    const int maxValue = ( m_indeterminate.load() || phase >= m_numPhases.load() ) ? 0 : 1000;
 
     if( maximum() != maxValue )
         setRange( 0, maxValue );
@@ -129,6 +166,9 @@ bool WX_PROGRESS_REPORTER::updateUI()
     bool result = !wasCanceled();
 
     m_lastUpdateResult.store( result );
+
+    // Time the interval from the end of the refresh so a slow display cannot starve the work
+    m_updateThrottle.Restart();
 
     return result;
 }
