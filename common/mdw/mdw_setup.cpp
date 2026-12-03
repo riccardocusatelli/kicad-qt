@@ -2113,7 +2113,7 @@ MDW_SETUP::UPGRADE MDW_SETUP::SymbolUpgrade( KIWAY& aKiway )
                       const std::string& aMemberFile, const wxString& aName ) -> std::optional<std::string>
     {
         KIFACE_CURRENT_SYMBOL_FORMAT_SERVICE::Type upgrade =
-                GetKifaceService<KIFACE_CURRENT_SYMBOL_FORMAT_SERVICE>( aKiway.KiFACE( KIWAY::FACE_SCH ) );
+                GetKifaceService<KIFACE_CURRENT_SYMBOL_FORMAT_SERVICE>( aKiway.KiFACE( KIWAY_FACES::FACE_SCH ) );
 
         return upgrade ? upgrade( aDestination, aFolder, aMemberFile, aName ) : std::nullopt;
     };

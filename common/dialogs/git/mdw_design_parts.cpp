@@ -46,7 +46,7 @@ namespace
 {
 
 /// Add the parts placed in the saved document aFile, read by aFace's kiface; false when it does not load
-bool collect( KIWAY& aKiway, KIWAY::FACE_T aFace, const wxString& aFile, LIBRARY_TABLE_TYPE aType, PROJECT& aProject,
+bool collect( KIWAY& aKiway, KIWAY_FACES::FACE_T aFace, const wxString& aFile, LIBRARY_TABLE_TYPE aType, PROJECT& aProject,
               PROGRESS_REPORTER& aReporter, std::vector<MDW_PLACED_INPUT>& aInputs )
 {
     const MDW_LIBRARY_SOURCES&                   sources = MDW_LIBRARY_SOURCES::Get();
@@ -175,8 +175,8 @@ wxString MdwCollectPlacedParts( wxWindow* aParent, KIWAY& aKiway, PROJECT& aProj
     int                  phase = 0;
 
     // Every part the design places must be checked, so a document that does not load stops the release
-    for( const auto& [face, file, type] : { std::tuple( KIWAY::FACE_SCH, schematicFile, LIBRARY_TABLE_TYPE::SYMBOL ),
-                                            std::tuple( KIWAY::FACE_PCB, boardFile, LIBRARY_TABLE_TYPE::FOOTPRINT ) } )
+    for( const auto& [face, file, type] : { std::tuple( KIWAY_FACES::FACE_SCH, schematicFile, LIBRARY_TABLE_TYPE::SYMBOL ),
+                                            std::tuple( KIWAY_FACES::FACE_PCB, boardFile, LIBRARY_TABLE_TYPE::FOOTPRINT ) } )
     {
         reporter.BeginPhase( phase++ );
 

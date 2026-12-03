@@ -135,7 +135,7 @@ void ShowTeamLibraryCheckIn( wxWindow* aParent, KIWAY& aKiway, LIBRARY_TABLE_TYP
     auto current = std::make_shared<MDW_LIBRARY_COPY>( *copy );
 
     KIGIT::LIBRARY_DIFF diffSymbols =
-            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( aKiway.KiFACE( KIWAY::FACE_SCH ) );
+            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( aKiway.KiFACE( KIWAY_FACES::FACE_SCH ) );
 
     auto list =
             [current, marker, diffSymbols, libraryId = row->library_id]() -> MDW_CHECKIN_LISTING
@@ -314,7 +314,7 @@ bool UpgradeTeamLibraryFormat( wxWindow* aParent, KIWAY& aKiway, const wxString&
             error );
 
     KIGIT::LIBRARY_FILES_DIFF diffSymbols =
-            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_FILES_SERVICE>( aKiway.KiFACE( KIWAY::FACE_SCH ) );
+            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_FILES_SERVICE>( aKiway.KiFACE( KIWAY_FACES::FACE_SCH ) );
     MDW_RESULT checked = staged ? MDW_SETUP::CheckFormatUpgrade( *staged, diffSymbols )
                                 : MDW_RESULT::Fail( MDW_ERROR_CODE::INTERNAL, error );
 

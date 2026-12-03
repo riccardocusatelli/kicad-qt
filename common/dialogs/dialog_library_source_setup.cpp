@@ -454,7 +454,7 @@ bool SyncLibraryTable( LIBRARY_TABLE_TYPE aType, LIBRARY_TABLE_SCOPE aScope, boo
 
 void ReloadLibraryEditors( KIWAY& aKiway )
 {
-    for( KIWAY::FACE_T face : { KIWAY::FACE_SCH, KIWAY::FACE_PCB } )
+    for( KIWAY_FACES::FACE_T face : { KIWAY_FACES::FACE_SCH, KIWAY_FACES::FACE_PCB } )
     {
         if( KIFACE* kiface = aKiway.KiFACE( face ) )
             kiface->PreloadLibraries( &aKiway );

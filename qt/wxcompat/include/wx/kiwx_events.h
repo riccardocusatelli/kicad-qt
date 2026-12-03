@@ -44,6 +44,7 @@
 
 #include <wx/defs.h>
 #include <wx/object.h>
+#include <wx/kiwx_liveness.h>
 #include <wx/gdicmn.h>
 #include <wx/string.h>
 
@@ -1316,7 +1317,7 @@ struct wxEventTable;
 class KIQT_API wxEvtHandler : public wxObject
 {
 public:
-    wxEvtHandler() : m_aliveCompat( std::make_shared<bool>( true ) ) {}
+    wxEvtHandler() : m_aliveCompat( std::make_shared<bool>( true ) ) { KiwxMarkAlive( this ); }
     virtual ~wxEvtHandler();
 
     wxEvtHandler( const wxEvtHandler& ) = delete;

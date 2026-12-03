@@ -60,7 +60,6 @@
 #include <thread_pool.h>
 #include <trace_helpers.h>
 
-#include <widgets/mdw_member_index.h>
 #ifdef _MSC_VER
 #include <winrt/base.h>
 #endif
@@ -307,8 +306,7 @@ MDW_FRAMEWORK_LEASE::~MDW_FRAMEWORK_LEASE()
 
 void PGM_BASE::DestroyMdwFramework()
 {
-    MDW_MEMBER_INDEX::Shutdown();
-
+    // The caller shuts the member index (GUI) first: MDW_MEMBER_INDEX::Shutdown()
     {
         std::lock_guard<std::mutex> lock( m_mdw_mutex );
         m_mdw_host = false;

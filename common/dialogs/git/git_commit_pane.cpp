@@ -2589,7 +2589,7 @@ void GIT_COMMIT_PANE::doCommit( bool aAndPush )
 
     // A file format upgrade rewrites every symbol, which only a parse can tell from an edit
     request->diffSymbols =
-            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( m_frame->Kiway().KiFACE( KIWAY::FACE_SCH ) );
+            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( m_frame->Kiway().KiFACE( KIWAY_FACES::FACE_SCH ) );
 
     runActionQuery(
             common,
@@ -2689,7 +2689,7 @@ void GIT_COMMIT_PANE::CommitAllAndPush( const wxString& aMessage, std::function<
     request->displayedBranch = m_currentBranch;
     request->summary = aMessage;
     request->diffSymbols =
-            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( m_frame->Kiway().KiFACE( KIWAY::FACE_SCH ) );
+            GetKifaceService<KIFACE_DIFF_SYMBOL_LIBRARY_TEXT_SERVICE>( m_frame->Kiway().KiFACE( KIWAY_FACES::FACE_SCH ) );
 
     const wxString projectPath = m_frame->Prj().GetProjectPath();
 

@@ -393,6 +393,8 @@ void wxCallAfterCompat( std::function<void()> aFunction, std::weak_ptr<bool> aAl
 
 wxEvtHandler::~wxEvtHandler()
 {
+    KiwxMarkDead( this );
+
     // The handlers pushed on this window go with it, as with wxWidgets they should be popped
     while( m_topCompat && m_topCompat != this )
         PopEventHandlerCompat( false );

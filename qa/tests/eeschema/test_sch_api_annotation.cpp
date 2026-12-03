@@ -202,9 +202,9 @@ public:
     bool        m_relinkSuccess = true;
 
 protected:
-    bool processApiRequest( KIWAY::FACE_T aFace, const std::string& aRequest, std::string& aResponse ) override
+    bool processApiRequest( KIWAY_FACES::FACE_T aFace, const std::string& aRequest, std::string& aResponse ) override
     {
-        BOOST_REQUIRE_EQUAL( aFace, KIWAY::FACE_PCB );
+        BOOST_REQUIRE_EQUAL( aFace, KIWAY_FACES::FACE_PCB );
 
         ApiRequest envelope;
         BOOST_REQUIRE( envelope.ParseFromString( aRequest ) );

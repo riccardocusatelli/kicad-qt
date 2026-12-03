@@ -26,9 +26,23 @@
 #include <map>
 
 #include <wx/app.h>
-#include <wx/event.h>
 #include <wx/thread.h>
+
+#ifdef KICAD_WX_FREE
+// No GUI here: the handlers of the GUI layer record their lives in kiwx
+#include <wx/kiwx_liveness.h>
+
+class wxEvtHandler;
+
+template <class T>
+using MDW_OWNER_REF = KIWX_LIVENESS_REF<T>;
+#else
+#include <wx/event.h>
 #include <wx/weakref.h>
+
+template <class T>
+using MDW_OWNER_REF = wxWeakRef<T>;
+#endif
 
 
 MDW_SERIAL_WORKER::MDW_SERIAL_WORKER() :
@@ -125,9 +139,9 @@ void MDW_SERIAL_WORKER::run( const std::shared_ptr<STATE>& aState )
 namespace
 {
 // Touched only on the UI thread, so it needs no lock
-std::map<std::uint64_t, wxWeakRef<wxEvtHandler>>& owners()
+std::map<std::uint64_t, MDW_OWNER_REF<wxEvtHandler>>& owners()
 {
-    static std::map<std::uint64_t, wxWeakRef<wxEvtHandler>> s_owners;
+    static std::map<std::uint64_t, MDW_OWNER_REF<wxEvtHandler>> s_owners;
     return s_owners;
 }
 }
@@ -140,7 +154,7 @@ MDW_UI_COMPLETION::TICKET MDW_UI_COMPLETION::Register( wxEvtHandler* aOwner )
     static std::uint64_t s_next = 0;
     std::uint64_t        ticket = ++s_next;
 
-    owners().emplace( ticket, wxWeakRef<wxEvtHandler>( aOwner ) );
+    owners().emplace( ticket, MDW_OWNER_REF<wxEvtHandler>( aOwner ) );
 
     // Queued behind every completion posted with the ticket, so each still finds its owner
     return TICKET( new std::uint64_t( ticket ),

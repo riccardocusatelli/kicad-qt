@@ -74,6 +74,7 @@
 #include <kiface_base.h>
 
 #include <libraries/library_manager.h>
+#include <widgets/mdw_member_index.h>
 
 
 KIFACE_BASE& Kiface()
@@ -516,6 +517,7 @@ void PGM_KICAD::OnPgmExit()
 
     // Tear the backends down before the API server so their event channels close
     // against a live host
+    MDW_MEMBER_INDEX::Shutdown();
     DestroyMdwFramework();
     m_api_server.reset();
 

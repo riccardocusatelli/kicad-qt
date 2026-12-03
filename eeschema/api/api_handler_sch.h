@@ -56,7 +56,7 @@ public:
     bool HandleInternalApiRequest( const std::string& aRequest, std::string& aResponse ) override;
 
 protected:
-    virtual bool processApiRequest( KIWAY::FACE_T aFace, const std::string& aRequest, std::string& aResponse );
+    virtual bool processApiRequest( KIWAY_FACES::FACE_T aFace, const std::string& aRequest, std::string& aResponse );
 
     std::optional<ApiResponseStatus> checkForHeadless( const std::string& aCommandName ) const;
 

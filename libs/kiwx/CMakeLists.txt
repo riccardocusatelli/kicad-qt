@@ -66,6 +66,7 @@ add_library( kiwx SHARED
     src/strconv.cpp
     src/stream.cpp
     src/string.cpp
+    src/liveness.cpp
     src/sysopt.cpp
     src/uri.cpp
     src/variant.cpp

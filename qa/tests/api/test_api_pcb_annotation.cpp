@@ -124,9 +124,9 @@ public:
     kiapi::common::ApiStatusCode m_statusOnlyStatus = kiapi::common::AS_BUSY;
 
 protected:
-    bool processApiRequest( KIWAY::FACE_T aFace, const std::string&, std::string& aResponse ) override
+    bool processApiRequest( KIWAY_FACES::FACE_T aFace, const std::string&, std::string& aResponse ) override
     {
-        BOOST_REQUIRE_EQUAL( aFace, KIWAY::FACE_SCH );
+        BOOST_REQUIRE_EQUAL( aFace, KIWAY_FACES::FACE_SCH );
 
         kiapi::common::ApiResponse response;
 

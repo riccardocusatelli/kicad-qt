@@ -53,4 +53,4 @@ void JOB_EXPORT_PCB_HYPERLYNX::SetDefaultOutputPath( const wxString& aReferenceN
 }
 
 
-REGISTER_JOB( pcb_export_hyperlynx, _HKI( "PCB: Export Hyperlynx" ), KIWAY::FACE_PCB, JOB_EXPORT_PCB_HYPERLYNX );
+REGISTER_JOB( pcb_export_hyperlynx, _HKI( "PCB: Export Hyperlynx" ), KIWAY_FACES::FACE_PCB, JOB_EXPORT_PCB_HYPERLYNX );

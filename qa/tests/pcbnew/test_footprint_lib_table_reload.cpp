@@ -79,7 +79,7 @@ BOOST_AUTO_TEST_CASE( CvpcbWaitsForThePreload )
 
     ReloadFootprintLibraries( &kiway );
 
-    BOOST_CHECK( kiway.m_faces[KIWAY::FACE_PCB].m_preloaded );
+    BOOST_CHECK( kiway.m_faces[KIWAY_FACES::FACE_PCB].m_preloaded );
 
     for( FRAME_T frame : kiway.m_reloaded )
         BOOST_CHECK_NE( frame, FRAME_CVPCB );
