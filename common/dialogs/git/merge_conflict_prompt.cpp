@@ -23,6 +23,7 @@
 #include <confirm.h>
 #include <diff_merge/diff_doc_kind.h>
 #include <diff_merge/merge_dispatch.h>
+#include <kiway.h>
 #include <reporter.h>
 
 #include <set>
