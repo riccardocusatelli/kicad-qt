@@ -22,7 +22,7 @@
  */
 
 #include "dialog_mdw_design_release.h"
-#include "dialog_mdw_record_exception_base.h"
+#include <dialogs/git/dialog_mdw_record_exception_base.h>
 #include "git_status_entries.h"
 #include "mdw_design_parts.h"
 

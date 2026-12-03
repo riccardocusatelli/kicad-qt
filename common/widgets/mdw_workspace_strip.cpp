@@ -621,7 +621,7 @@ void MDW_WORKSPACE_STRIP::addItems( const std::vector<MDW_ADD_ITEM_REQUEST>& aRe
 
     // The app owns the completion, so files the backend took are bound even if this window closes first
     current->RunAsync<WORKSPACE_FILES>(
-            wxTheApp,
+            MDW_APP_OWNER,
             [aRequests, source = MDW_CLIENT::Get().ProjectSource()]()
             {
                 WORKSPACE_FILES files;
@@ -784,7 +784,7 @@ void MDW_WORKSPACE_STRIP::checkOutDesign( const MDW_RESULT& aStatus, const std::
     std::string         snapshot = MDW_SAVE_GUARD::ProjectFileSnapshot( m_frame->Prj() );
 
     current->RunAsync<WORKSPACE_FILES>(
-            wxTheApp,
+            MDW_APP_OWNER,
             [requests, source = MDW_CLIENT::Get().ProjectSource()]()
             {
                 WORKSPACE_FILES files;

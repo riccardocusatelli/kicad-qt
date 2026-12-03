@@ -722,6 +722,23 @@ using wxGridBlocks = std::vector<wxGridBlockCoords>;
 /**
  * A grid (wxGrid): a QTableView whose model is its table.
  */
+/// How a cell shows a text wider than itself (wxGridFitMode): the cells of Qt elide it.
+class wxGridFitMode
+{
+public:
+    static wxGridFitMode Clip() { return wxGridFitMode( false ); }
+    static wxGridFitMode Overflow() { return wxGridFitMode( true ); }
+    static wxGridFitMode Ellipsize( int aEllipsizeMode = 0 ) { return wxGridFitMode( false ); }
+
+    bool IsOverflow() const { return m_overflow; }
+
+private:
+    explicit wxGridFitMode( bool aOverflow ) : m_overflow( aOverflow ) {}
+
+    bool m_overflow;
+};
+
+
 class KIQT_API wxGrid : public wxWindowCompat<QTableView>
 {
 public:
@@ -1051,6 +1068,7 @@ public:
     void GetRowLabelAlignment( int* aHAlign, int* aVAlign ) const;
     int GetColLabelTextOrientation() const { return wxHORIZONTAL; }
     void SetDefaultCellOverflow( bool aAllow ) { m_defaultAttr->SetOverflow( aAllow ); }
+    void SetDefaultCellFitMode( const wxGridFitMode& aMode ) { SetDefaultCellOverflow( aMode.IsOverflow() ); }
 
     /// Draw a text (its lines) in a rectangle of the grid.
     void DrawTextRectangle( wxDC& aDC, const wxString& aText, const wxRect& aRect,

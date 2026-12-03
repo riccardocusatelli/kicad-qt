@@ -75,6 +75,7 @@
 #include <settings/settings_manager.h>
 #include <settings/common_settings.h>
 #include <widgets/mdw_library_notice.h>
+#include <widgets/kistatusbar.h>
 #include <widgets/mdw_status_pill.h>
 #include <advanced_config.h>
 #include <connectivity/conn_facade.h>
@@ -425,9 +426,6 @@ void SCH_EDIT_FRAME::OnCrossProbeFlashTimer( wxTimerEvent& aEvent )
 
 SCH_EDIT_FRAME::~SCH_EDIT_FRAME()
 {
-    // The loader hands this frame's schematic to callers, so it must not outlive the frame
-    EESCHEMA_HELPERS::SetSchEditFrame( nullptr );
-
     m_crossProbeFlashing = false;
     m_crossProbeFlashTimer.Stop();
 

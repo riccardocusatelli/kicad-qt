@@ -32,6 +32,12 @@ install( TARGETS eeschema_qt_kiface
 # built on the wxWidgets compatibility layer (qt/wxcompat), with the Qt versions of the panes.  The
 # simulator (its plots with mathplot).
 set( KIQT_EESCHEMA_GUI_SRCS
+    # KiCad master: team parts (MDW), bus alias creation, API annotations
+    api/api_sch_annotation.cpp
+    dialogs/dialog_create_bus_alias.cpp
+    dialogs/panel_symbol_fields_workspace.cpp
+    tools/sch_mdw_part_tool.cpp
+    widgets/workspace_parts_search.cpp
     annotate.cpp
     api/api_handler_sch.cpp
     api/api_handler_sch_tasks.cpp
@@ -225,6 +231,8 @@ set( KIQT_EESCHEMA_GUI_SRCS
 list( TRANSFORM KIQT_EESCHEMA_GUI_SRCS PREPEND ${CMAKE_SOURCE_DIR}/eeschema/ )
 
 kiqt_generate_fbp_compat( KIQT_EESCHEMA_COMPAT_FBP_SRCS
+    ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_create_bus_alias_base.fbp
+    ${CMAKE_SOURCE_DIR}/eeschema/dialogs/panel_symbol_fields_workspace_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_annotate_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_bom_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_change_symbols_base.fbp

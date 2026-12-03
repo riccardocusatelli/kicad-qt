@@ -56,6 +56,17 @@
 
 #include <wx/string.h>
 
+/**
+ * The owner to give RunAsync() for a completion the application owns: wxTheApp, which the GUI
+ * layer of the Qt build replaces with its application handler (kiwx's application is none).
+ */
+#ifdef KICAD_WX_FREE
+#define MDW_APP_OWNER wxTheAppEvtHandlerCompat()
+#else
+#define MDW_APP_OWNER wxTheApp
+#endif
+
+
 class MDW_EVENT_INGRESS;
 class MDW_CREDENTIALS;
 

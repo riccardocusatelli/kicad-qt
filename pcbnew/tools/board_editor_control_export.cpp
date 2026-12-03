@@ -149,7 +149,6 @@ int BOARD_EDITOR_CONTROL::ExportHyperlynx( const TOOL_EVENT& aEvent )
 
     return 0;
 }
-}
 
 
 int BOARD_EDITOR_CONTROL::ExportCmpFile( const TOOL_EVENT& aEvent )

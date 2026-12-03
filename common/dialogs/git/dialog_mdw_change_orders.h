@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "dialog_mdw_change_orders_base.h"
+#include <dialogs/git/dialog_mdw_change_orders_base.h>
 
 #include <mdw/client/mdw_eco.h>
 #include <mdw/client/mdw_op.h>

@@ -273,6 +273,7 @@ kiqt_generate_fbp( KIQT_PCBNEW_GUI_FBP_SRCS
 
 # The dialogs of pcbnew built unchanged on the wxWidgets compatibility layer (qt/wxcompat)
 kiqt_generate_fbp_compat( KIQT_PCBNEW_COMPAT_FBP_SRCS
+    ${CMAKE_SOURCE_DIR}/pcbnew/dialogs/panel_project_defaults_base.fbp
     ${CMAKE_SOURCE_DIR}/pcbnew/board_stackup_manager/dialog_dielectric_list_manager_base.fbp
     ${CMAKE_SOURCE_DIR}/pcbnew/board_stackup_manager/panel_board_finish_base.fbp
     ${CMAKE_SOURCE_DIR}/pcbnew/board_stackup_manager/panel_board_stackup_base.fbp
@@ -395,6 +396,7 @@ kiqt_generate_fbp_compat( KIQT_PCBNEW_COMPAT_FBP_SRCS
     )
 
 set( KIQT_PCBNEW_COMPAT_DIALOGS
+    dialogs/panel_project_defaults.cpp
     board_stackup_manager/dialog_dielectric_list_manager.cpp
     board_stackup_manager/panel_board_finish.cpp
     board_stackup_manager/panel_board_stackup.cpp

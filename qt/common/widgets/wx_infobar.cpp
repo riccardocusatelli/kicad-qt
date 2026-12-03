@@ -375,3 +375,34 @@ void INFOBAR_REPORTER::Finalize()
     else
         m_infoBar->QueueDismiss();
 }
+
+
+EDA_INFOBAR_PANEL::EDA_INFOBAR_PANEL( wxWindow* aParent, wxWindowID aId, const wxPoint& aPos,
+                                      const wxSize& aSize, long aStyle, const wxString& aName ) :
+        wxPanel( aParent, aId, aPos, aSize, aStyle, aName )
+{
+    m_mainSizer = new wxBoxSizer( wxVERTICAL );
+    SetSizer( m_mainSizer );
+}
+
+
+void EDA_INFOBAR_PANEL::AddInfoBar( WX_INFOBAR* aInfoBar )
+{
+    if( !aInfoBar )
+        return;
+
+    aInfoBar->Reparent( this );
+    m_mainSizer->Add( aInfoBar, 0, wxEXPAND, 0 );
+    m_mainSizer->Layout();
+}
+
+
+void EDA_INFOBAR_PANEL::AddOtherItem( wxWindow* aOtherItem )
+{
+    if( !aOtherItem )
+        return;
+
+    aOtherItem->Reparent( this );
+    m_mainSizer->Add( aOtherItem, 1, wxEXPAND, 0 );
+    m_mainSizer->Layout();
+}

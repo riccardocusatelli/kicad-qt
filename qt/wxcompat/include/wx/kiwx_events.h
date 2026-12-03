@@ -1438,11 +1438,11 @@ public:
         wxCallAfterCompat( std::function<void()>( std::move( aFunctor ) ), m_aliveCompat );
     }
 
-    template <typename CLASS>
-    void CallAfter( void ( CLASS::*aMethod )() )
+    template <typename CLASS, typename... PARAMS, typename... ARGS>
+    void CallAfter( void ( CLASS::*aMethod )( PARAMS... ), ARGS... aArgs )
     {
         CLASS* self = static_cast<CLASS*>( this );
-        wxCallAfterCompat( [self, aMethod]() { ( self->*aMethod )(); }, m_aliveCompat );
+        wxCallAfterCompat( [self, aMethod, aArgs...]() { ( self->*aMethod )( aArgs... ); }, m_aliveCompat );
     }
 
     wxEvtHandler* GetNextHandler() const { return m_nextCompat; }

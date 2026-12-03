@@ -66,6 +66,21 @@ LAYER_BOX_SELECTOR::~LAYER_BOX_SELECTOR()
 }
 
 
+PCB_LAYER_ID LAYER_BOX_SELECTOR::GetLayerIDSelection() const
+{
+    if( currentIndex() < 0 )
+    {
+        // UNDEFINED_LAYER is not a valid layer ID
+        if( count() > 0 )
+            return ToLAYER_ID( itemData( 0 ).toInt() );
+
+        return F_Cu;
+    }
+
+    return ToLAYER_ID( GetLayerSelection() );
+}
+
+
 int LAYER_BOX_SELECTOR::GetLayerSelection() const
 {
     if( currentIndex() < 0 )

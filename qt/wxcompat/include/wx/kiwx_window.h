@@ -1119,6 +1119,7 @@ enum wxEllipsizeFlags
 #define wxST_ELLIPSIZE_START 0x0004
 #define wxST_ELLIPSIZE_MIDDLE 0x0008
 #define wxST_ELLIPSIZE_END 0x0010
+#define wxST_NO_AUTORESIZE 0x0001
 
 /// A text shortened to a width with an ellipsis, with the font of a device context
 /// (wxControl::Ellipsize()).

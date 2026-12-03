@@ -36,6 +36,8 @@
 #include <QFrame>
 
 #include <wx/kiwx_window.h>
+#include <wx/panel.h>
+#include <wx/sizer.h>
 
 #include <wx/string.h>
 #include <wx/intl.h>
@@ -241,6 +243,25 @@ protected:
 
     std::optional<std::function<void(void)>> m_callback;   ///< Optional callback made when closing infobar
     std::vector<std::function<void()>>       m_afterDismiss; ///< Run once after the next dismissal
+};
+
+
+/**
+ * A panel holding an infobar above another window, which takes the height left (the frames with no
+ * canvas to show the infobar over).
+ */
+class KIQT_API EDA_INFOBAR_PANEL : public wxPanel
+{
+public:
+    EDA_INFOBAR_PANEL( wxWindow* aParent, wxWindowID aId = wxID_ANY, const wxPoint& aPos = wxDefaultPosition,
+                       const wxSize& aSize = wxSize( -1, -1 ), long aStyle = wxTAB_TRAVERSAL,
+                       const wxString& aName = wxEmptyString );
+
+    void AddInfoBar( WX_INFOBAR* aInfoBar );
+    void AddOtherItem( wxWindow* aOtherItem );
+
+protected:
+    wxBoxSizer* m_mainSizer;
 };
 
 

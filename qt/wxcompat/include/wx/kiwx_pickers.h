@@ -98,6 +98,8 @@ public:
     bool GetVisited() const { return m_visited; }
     void SetVisited( bool aVisited = true ) { m_visited = aVisited; }
     void SetNormalColour( const wxColour& aColour ) {}
+    /// The links of Qt follow the palette: no colour of their own (an invalid one).
+    wxColour GetNormalColour() const { return wxColour(); }
     void SetHoverColour( const wxColour& aColour ) {}
     void SetVisitedColour( const wxColour& aColour ) {}
 

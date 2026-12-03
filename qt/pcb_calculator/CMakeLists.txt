@@ -21,6 +21,7 @@ set( KIQT_PCB_CALCULATOR_GUI_SRCS
     calculator_panels/panel_r_calculator.cpp
     calculator_panels/panel_fusing_current.cpp
     calculator_panels/panel_regulator.cpp
+    calculator_panels/panel_r_divider.cpp
     calculator_panels/panel_track_width.cpp
     calculator_panels/panel_transline.cpp
     calculator_panels/panel_via_size.cpp
@@ -52,9 +53,11 @@ list( APPEND KIQT_PCB_CALCULATOR_GUI_SRCS
     ${CMAKE_SOURCE_DIR}/common/transline_calculations/coupled_microstrip.cpp
     ${CMAKE_SOURCE_DIR}/common/transline_calculations/stripline.cpp
     ${CMAKE_SOURCE_DIR}/common/transline_calculations/coupled_stripline.cpp
+    ${CMAKE_SOURCE_DIR}/common/r_divider_solver.cpp
     )
 
 kiqt_generate_fbp_compat( KIQT_PCB_CALCULATOR_COMPAT_FBP_SRCS
+    ${CMAKE_SOURCE_DIR}/pcb_calculator/calculator_panels/panel_r_divider_base.fbp
     ${CMAKE_SOURCE_DIR}/pcb_calculator/calculator_panels/panel_pth_size.fbp
     ${CMAKE_SOURCE_DIR}/pcb_calculator/calculator_panels/panel_board_class_base.fbp
     ${CMAKE_SOURCE_DIR}/pcb_calculator/calculator_panels/panel_cable_size_base.fbp

@@ -538,3 +538,82 @@ void PAGED_DIALOG::onOpenPrefsDir( wxCommandEvent& aEvent )
     wxString dir( PATHS::GetUserSettingsPath() );
     LaunchExternal( dir );
 }
+
+
+/*
+ * The search of the pages of KiCad master (the search box above the tree) is not in the Qt
+ * dialog: its index is kept by nothing, and the pages that feed it are told nothing.
+ */
+void PAGED_DIALOG::ExcludeFromSearchIndex( wxWindow* aWindow )
+{
+}
+
+
+void PAGED_DIALOG::ExcludeBookTitlesFromSearchIndex( wxBookCtrlBase* aBook )
+{
+}
+
+
+void PAGED_DIALOG::InvalidateSearchIndex( wxWindow* aWindow )
+{
+}
+
+
+void PAGED_DIALOG::ReuseSearchLabels( const wxString& aScope, const wxString& aIdentity,
+                                      const std::set<size_t>& aPages )
+{
+}
+
+
+void PAGED_DIALOG::fitToCurrentPage()
+{
+    Layout();
+}
+
+
+void PAGED_DIALOG::AppendSearchTerms( size_t aPage, std::vector<wxString>& aTerms ) const
+{
+}
+
+
+void PAGED_DIALOG::AppendControlSearchTerms( wxWindow* aWindow, std::vector<wxString>& aTerms,
+                                             bool aIncludeValues )
+{
+}
+
+
+void PAGED_DIALOG::ReplaceSearchTerm( std::vector<wxString>& aTerms, size_t aFirst, const wxString& aShown,
+                                      const wxString& aCurrent )
+{
+    auto it = std::find( aTerms.begin() + aFirst, aTerms.end(), aShown );
+
+    if( it != aTerms.end() )
+        *it = aCurrent;
+    else
+        aTerms.push_back( aCurrent );
+}
+
+
+void PAGED_DIALOG::AppendTextVarSearchTerms( std::vector<wxString>& aTerms ) const
+{
+}
+
+
+bool PAGED_DIALOG::showHistoryControl( wxWindow* aCtrl )
+{
+    for( size_t ii = 0; ii < m_treebook->GetPageCount(); ++ii )
+    {
+        wxWindow* page = m_treebook->GetResolvedPage( ii );
+
+        if( !page || ( page != aCtrl && !page->IsDescendant( aCtrl ) ) )
+            continue;
+
+        if( static_cast<int>( ii ) != m_treebook->GetSelection() )
+            m_treebook->SetSelection( ii );
+
+        // Leaving the open page can be refused
+        return static_cast<int>( ii ) == m_treebook->GetSelection();
+    }
+
+    return true;
+}

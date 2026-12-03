@@ -586,7 +586,7 @@ void DIALOG_DRC::OnRunDRCClick( wxCommandEvent& aEvent )
     // Consume a Cancel queued during the run before the button becomes Close
     // The run already finished, so keep it uncancelled
     bool cancelled = m_cancelled;
-    Pgm().App().SafeYieldFor( this, wxEVT_CATEGORY_NATIVE_EVENTS );
+    PgmGui().App().SafeYieldFor( this, wxEVT_CATEGORY_NATIVE_EVENTS );
     m_cancelled = cancelled;
 
     // Disabling ends a press the drain began, so its release cannot click Close

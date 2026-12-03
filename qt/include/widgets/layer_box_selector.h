@@ -27,6 +27,7 @@
 #ifndef LAYER_BOX_SELECTOR_H
 #define LAYER_BOX_SELECTOR_H
 
+#include <layer_ids.h>
 #include <kiqt.h>     // Qt, without its METHOD macro
 #include <QComboBox>
 
@@ -70,6 +71,9 @@ public:
     ~LAYER_BOX_SELECTOR() override;
 
     int GetLayerSelection() const;
+
+    /// The selected layer, the first one when none is selected (never UNDEFINED_LAYER).
+    PCB_LAYER_ID GetLayerIDSelection() const;
 
     int SetLayerSelection( int layer );
 

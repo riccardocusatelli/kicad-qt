@@ -835,7 +835,7 @@ void KICAD_MANAGER_FRAME::onBackendEvent( const MDW_EVENT& aEvent )
     const wxString              project = source ? source->Info().locator : wxString();
 
     if( std::optional<MDW_NOTICE> notice = MdwEventNotice( aEvent, project ) )
-        Pgm().GetNotificationsManager().CreateOrUpdate( notice->key, notice->title, notice->message );
+        PgmGui().GetNotificationsManager().CreateOrUpdate( notice->key, notice->title, notice->message );
 }
 
 
@@ -853,7 +853,7 @@ void KICAD_MANAGER_FRAME::onConnectionChanged( const wxString& aProjectPath )
     bool restarting = m_restartingProject == aProjectPath;
     m_restartingProject = phase == MDW_CONNECTION::BACKEND_RESTARTING ? aProjectPath : wxString();
 
-    NOTIFICATIONS_MANAGER& notices = Pgm().GetNotificationsManager();
+    NOTIFICATIONS_MANAGER& notices = PgmGui().GetNotificationsManager();
 
     // Restart from the strip reconnects without passing through BACKEND_RESTARTING
     if( phase == MDW_CONNECTION::ONLINE )
@@ -890,7 +890,7 @@ void KICAD_MANAGER_FRAME::UpdateWorkspacePill()
     // cut short by turning it off never settles, so a later session's connect must not read as its outcome
     if( !enabled )
     {
-        Pgm().GetNotificationsManager().RemoveWithPrefix( wxS( "mdw-" ) );
+        PgmGui().GetNotificationsManager().RemoveWithPrefix( wxS( "mdw-" ) );
         m_restartingProject.clear();
     }
 }
@@ -1101,7 +1101,7 @@ bool KICAD_MANAGER_FRAME::CloseProject( bool aSave )
     }
 
     // Notices name items of the project being closed
-    Pgm().GetNotificationsManager().RemoveWithPrefix( wxS( "mdw-" ) );
+    PgmGui().GetNotificationsManager().RemoveWithPrefix( wxS( "mdw-" ) );
 
     // Save the project file for the currently loaded project.
     if( m_active_project )

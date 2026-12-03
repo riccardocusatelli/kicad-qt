@@ -389,13 +389,14 @@ PCBNEW_JOBS_HANDLER_GUI::PCBNEW_JOBS_HANDLER_GUI( KIWAY* aKiway ) :
                         return true;
                     } );
     RegisterConfig( "drc",
-                    []( JOB* job, wxWindow* aParent ) -> bool
+                    [this]( JOB* job, wxWindow* aParent ) -> bool
                     {
-                        JOB_PCB_DRC* drcJob = dynamic_cast<JOB_PCB_DRC*>( job );
+                        JOB_PCB_DRC*    drcJob = dynamic_cast<JOB_PCB_DRC*>( job );
+                        PCB_EDIT_FRAME* editFrame = boardEditor();
 
-                        KI_CHECK( drcJob, false );
+                        KI_CHECK( drcJob && editFrame, false );
 
-                        DIALOG_DRC_JOB_CONFIG dlg( aParent, drcJob );
+                        DIALOG_DRC_JOB_CONFIG dlg( aParent, drcJob, editFrame );
                         return dlg.ShowModal() == wxID_OK;
                     } );
     RegisterConfig( "ipc2581",

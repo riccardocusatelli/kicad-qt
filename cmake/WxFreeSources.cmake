@@ -507,6 +507,9 @@ set( KICAD_WX_FREE_SOURCES_eeschema_kiface_objects
     eeschema/symbol_import_reconciler.cpp
     eeschema/variant_symbol_utils.cpp
     eeschema/diff_merge/sym_digest.cpp
+    eeschema/mdw_part_field.cpp
+    eeschema/mdw_placed_parts.cpp
+    eeschema/mdw_bom_compare.cpp
     )
 
 set( KICAD_WX_FREE_SOURCES_fabmaster
@@ -1101,6 +1104,11 @@ set( KICAD_WX_FREE_SOURCES_pcbnew_kiface_objects
     pcbnew/specctra_import_export/specctra_export.cpp
     pcbnew/specctra_import_export/specctra_import.cpp
     pcbnew/exporters/export_hyperlynx.cpp
+    pcbnew/embedded_files_undo_item.cpp
+    pcbnew/embedded_model_extractor.cpp
+    pcbnew/undo_group_state.cpp
+    pcbnew/diff_merge/fp_digest.cpp
+    pcbnew/api/api_pcb_annotation.cpp
     )
 
 set( KICAD_WX_FREE_SOURCES_zint

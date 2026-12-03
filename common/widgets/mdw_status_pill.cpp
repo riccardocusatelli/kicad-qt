@@ -39,6 +39,10 @@
 #include <wx/datetime.h>
 #include <wx/intl.h>
 
+#ifdef KICAD_WX_FREE
+#include <QStatusBar>
+#endif
+
 
 namespace
 {
@@ -354,6 +358,14 @@ void MDW_STATUS_PILL::onKey( wxKeyEvent& aEvent )
 
 void MDW_STATUS_PILL::PlaceInStatusBar( int aFieldId )
 {
+#ifdef KICAD_WX_FREE
+    // The status bar of the Qt build (a QStatusBar) lays out the widgets it holds
+    if( QStatusBar* bar = GetParent() ? qobject_cast<QStatusBar*>( GetParent()->GetHandle() ) : nullptr )
+        bar->addPermanentWidget( GetHandle() );
+
+    return;
+#endif
+
     wxStatusBar* bar = dynamic_cast<wxStatusBar*>( GetParent() );
 
     if( !bar )

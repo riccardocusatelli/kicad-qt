@@ -77,13 +77,6 @@
 #include <tuple>
 #include <utility>
 
-// The application owns some completions; kiwx's application is no event handler (Qt build)
-#ifdef KICAD_WX_FREE
-#define MDW_APP_OWNER wxTheAppEvtHandlerCompat()
-#else
-#define MDW_APP_OWNER wxTheApp
-#endif
-
 
 namespace
 {

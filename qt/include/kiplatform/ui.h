@@ -58,6 +58,9 @@ namespace KIPLATFORM
          */
         KIQT_API void ForceFocus( wxWidgetArgCompat aWindow );
 
+        /// Give the focus to a window once its top level window is active (Qt: at once).
+        inline void SetFocusWhenActive( wxWidgetArgCompat aWindow ) { ForceFocus( aWindow ); }
+
         /**
          * Let a file dialog show the network file systems (GTK): the dialogs of Qt show them.
          */

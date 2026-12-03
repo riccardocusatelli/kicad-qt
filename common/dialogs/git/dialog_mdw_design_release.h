@@ -24,7 +24,7 @@
 #ifndef DIALOG_MDW_DESIGN_RELEASE_H
 #define DIALOG_MDW_DESIGN_RELEASE_H
 
-#include "dialog_mdw_design_release_base.h"
+#include <dialogs/git/dialog_mdw_design_release_base.h>
 #include <mdw/client/mdw_baseline_design.h>
 #include <mdw/client/mdw_op.h>
 #include <mdw/client/mdw_release_readiness.h>

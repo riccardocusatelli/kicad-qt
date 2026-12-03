@@ -89,6 +89,7 @@
 #include <settings/common_settings.h>
 #include <settings/settings_manager.h>
 #include <widgets/mdw_library_notice.h>
+#include <widgets/kistatusbar.h>
 #include <widgets/mdw_status_pill.h>
 #include <local_history.h>
 #include <tool/tool_manager.h>

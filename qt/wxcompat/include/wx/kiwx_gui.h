@@ -904,6 +904,9 @@ public:
 
     /// Set the value without the change signal (as wxWidgets).
     void SetValue( int aValue );
+
+    /// The text of the control, which can differ from the value while it is typed in.
+    wxString GetTextValue() const { return ToWxString( text() ); }
     void SetValue( const wxString& aValue );
 
     void SetRange( int aMin, int aMax ) { setRange( aMin, aMax ); }
