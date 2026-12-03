@@ -34,6 +34,7 @@ install( TARGETS eeschema_qt_kiface
 set( KIQT_EESCHEMA_GUI_SRCS
     # KiCad master: team parts (MDW), bus alias creation, API annotations
     api/api_sch_annotation.cpp
+    mdw_bom_compare.cpp
     dialogs/dialog_create_bus_alias.cpp
     dialogs/panel_symbol_fields_workspace.cpp
     tools/sch_mdw_part_tool.cpp

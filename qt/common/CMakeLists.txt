@@ -494,6 +494,7 @@ set( KIQT_COMMON_COMPAT_SRCS
     preview_items/ellipse_geom_manager.cpp
 
     # the team libraries and workspaces (MDW) of KiCad master
+    dialogs/git/merge_conflict_prompt.cpp
     dialogs/git/workspace_item_files.cpp
     dialogs/git/workspace_listing.cpp
     dialogs/dialog_mdw_release.cpp

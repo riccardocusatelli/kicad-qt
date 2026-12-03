@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-#include "panel_r_divider_base.h"
+#include <panel_r_divider_base.h>
 
 class PCB_CALCULATOR_SETTINGS;
 

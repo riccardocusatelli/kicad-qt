@@ -509,7 +509,6 @@ set( KICAD_WX_FREE_SOURCES_eeschema_kiface_objects
     eeschema/diff_merge/sym_digest.cpp
     eeschema/mdw_part_field.cpp
     eeschema/mdw_placed_parts.cpp
-    eeschema/mdw_bom_compare.cpp
     )
 
 set( KICAD_WX_FREE_SOURCES_fabmaster

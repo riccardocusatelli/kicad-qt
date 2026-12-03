@@ -1070,12 +1070,12 @@ public:
                                    Qt::QueuedConnection );
     }
 
-    template <typename CLASS>
-    void CallAfter( void ( CLASS::*aMethod )() )
+    template <typename CLASS, typename... PARAMS, typename... ARGS>
+    void CallAfter( void ( CLASS::*aMethod )( PARAMS... ), ARGS... aArgs )
     {
         CLASS* self = static_cast<CLASS*>( this );
         QMetaObject::invokeMethod( static_cast<QObject*>( this ),
-                                   [self, aMethod]() { ( self->*aMethod )(); },
+                                   [self, aMethod, aArgs...]() { ( self->*aMethod )( aArgs... ); },
                                    Qt::QueuedConnection );
     }
 };

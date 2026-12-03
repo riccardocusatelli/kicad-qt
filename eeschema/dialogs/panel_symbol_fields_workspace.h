@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "panel_symbol_fields_workspace_base.h"
+#include <panel_symbol_fields_workspace_base.h>
 
 #include <mdw/client/mdw_bom.h>
 #include <mdw/client/mdw_client.h>
