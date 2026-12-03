@@ -49,6 +49,7 @@ kicad_add_mdw_backend( kicad-mdw-git org.kicad.mdw.git org.kicad.mdw.git.kicad-m
 target_link_libraries( kicad-mdw-git
     mdw_runtime
     kigit
+    kicore_rt
     nlohmann_json
     ${LIBGIT2_LIBRARIES}
     ${NNG_LIBRARY}

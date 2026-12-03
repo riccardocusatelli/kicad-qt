@@ -22,7 +22,7 @@
  */
 
 #include <kiface_services.h>
-#include <kiway.h>
+#include <kiway_services.h>
 #include <libraries/library_manager.h>
 #include <libraries/library_table.h>
 #include <mdw/client/mdw_client.h>
@@ -2107,7 +2107,7 @@ std::optional<std::string> MDW_SETUP::ReadMember( const wxString& aPath, const M
 }
 
 
-MDW_SETUP::UPGRADE MDW_SETUP::SymbolUpgrade( KIWAY& aKiway )
+MDW_SETUP::UPGRADE MDW_SETUP::SymbolUpgrade( KIWAY_SERVICES& aKiway )
 {
     return [&aKiway]( const std::string& aDestination, const std::vector<std::string>& aFolder,
                       const std::string& aMemberFile, const wxString& aName ) -> std::optional<std::string>

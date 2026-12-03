@@ -51,7 +51,7 @@
 
 #include <wx/string.h>
 
-class KIWAY;
+class KIWAY_SERVICES;
 class LIB_ID;
 class LIBRARY_MANAGER;
 class LIBRARY_TABLE;
@@ -611,7 +611,7 @@ public:
                                                               const std::string&, const wxString& )>;
 
     /// UPGRADE as the schematic kiface aKiway loads does it, loaded only once a symbol needs it
-    static UPGRADE SymbolUpgrade( KIWAY& aKiway );
+    static UPGRADE SymbolUpgrade( KIWAY_SERVICES& aKiway );
 
     /**
      * Library file text aDestination with its symbol aName as aMemberFile, a file holding only that symbol, has it.
