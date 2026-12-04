@@ -38,6 +38,7 @@
 #include <cstdio>
 #include <algorithm>
 
+#include <QMessageBox>
 #include <QHash>
 #include <QCoreApplication>
 #include <QDialog>
@@ -467,17 +468,22 @@ void runScenario( KICAD_MANAGER_FRAME* aWindow )
         QTimer* later = new QTimer( qApp );
 
         QObject::connect( later, &QTimer::timeout,
-                          [title = messages.isEmpty() ? QString() : messages.first()]()
+                          []()
                           {
-                              auto* dialog = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+                              // The title of a message box is empty on macOS: its text says it
+                              auto* box = qobject_cast<QMessageBox*>( QApplication::activeModalWidget() );
 
-                              if( !dialog || title.isEmpty() || dialog->windowTitle() != title )
+                              if( !box || !box->isVisible()
+                                  || !box->text().contains( QStringLiteral( "footprint library table" ),
+                                                            Qt::CaseInsensitive ) )
+                              {
                                   return;
+                              }
 
-                              std::printf( "    message again: \"%s\"\n", qPrintable( title ) );
+                              std::printf( "    message again: \"%s\"\n", qPrintable( box->text() ) );
 
-                              if( !pressButton( dialog, QStringLiteral( "OK" ) ) )
-                                  dialog->reject();
+                              if( !pressButton( box, QStringLiteral( "OK" ) ) )
+                                  box->reject();
                           } );
 
         later->start( 100 );
