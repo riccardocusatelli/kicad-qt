@@ -35,6 +35,7 @@
 
 #include <class_draw_panel_gal.h>
 #include <ui_hooks.h>
+#include <math/vector2wx.h>
 
 #include <QApplication>
 #include <QEnterEvent>

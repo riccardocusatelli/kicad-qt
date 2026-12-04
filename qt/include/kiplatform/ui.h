@@ -27,6 +27,7 @@
 #ifndef KIPLATFORM_UI_H_
 #define KIPLATFORM_UI_H_
 
+#include <functional>
 #include <wx/gdicmn.h>      // wxPoint, wxSize (kiwx)
 #include <wx/string.h>      // wxString (kiwx)
 
@@ -56,6 +57,16 @@ namespace KIPLATFORM
          * @param aWindow is the window to pass focus to
          */
         KIQT_API void ForceFocus( wxWidgetArgCompat aWindow );
+
+        /// Run a function once the top level window of aWindow is active (Qt: at once).
+        inline void RunWhenActive( wxWidgetArgCompat aWindow, std::function<void()> aFunction )
+        {
+            if( aFunction )
+                aFunction();
+        }
+
+        /// Give the focus to a window once its top level window is active (Qt: at once).
+        inline void SetFocusWhenActive( wxWidgetArgCompat aWindow ) { ForceFocus( aWindow ); }
 
         /**
          * Let a file dialog show the network file systems (GTK): the dialogs of Qt show them.
