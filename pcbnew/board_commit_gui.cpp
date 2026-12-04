@@ -159,7 +159,7 @@ public:
         if( PCBNEW_SETTINGS* cfg = GetAppSettings<PCBNEW_SETTINGS>( "pcbnew" ) )
         {
             if( cfg->m_Display.m_TrackClearance == SHOW_WITH_VIA_ALWAYS
-                    || cfg->m_Display.m_PadClearance )
+                    || cfg->m_ViewersDisplay.m_PadClearance )
             {
                 view->UpdateCollidingItems( aAreas, { PCB_TRACE_T, PCB_ARC_T, PCB_VIA_T, PCB_PAD_T } );
             }

@@ -33,6 +33,8 @@
 #ifndef  PANELGAL_WXSTRUCT_H
 #define  PANELGAL_WXSTRUCT_H
 
+#include <optional>
+#include <view/automatic_fit.h>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -290,6 +292,15 @@ public:
     virtual BOX2I GetDefaultViewBBox() const { return BOX2I(); }
 
     /**
+     * Zoom and center the view on @a aBox. As long as nothing else zooms or pans, a resize of
+     * the canvas fits it again.
+     *
+     * @param aMarginScale is how much larger than the box the view is. By default a little
+     *                     more on a short canvas, where the infobar covers a larger share.
+     */
+    void ZoomToFit( const BOX2I& aBox, std::optional<double> aMarginScale = std::nullopt );
+
+    /**
      * Repaint the canvas, and fix scrollbar cursors
      *
      * Usually called by a OnPaint event.
@@ -403,6 +414,9 @@ protected:
 
     /// Stores view settings (scale, center, etc.) and items to be drawn
     KIGFX::VIEW*             m_view;
+
+    /// What the last ZoomToFit() left, refitted on a resize until the view is zoomed or panned
+    KIGFX::AUTOMATIC_FIT     m_automaticFit;
 
     /// Contains information about how to draw items using GAL
     std::unique_ptr<KIGFX::PAINTER> m_painter;

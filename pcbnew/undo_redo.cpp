@@ -38,6 +38,7 @@
 #include <drawing_sheet/ds_proxy_undo_item.h>
 #include <wx/msgdlg.h>
 #include <pcb_board_outline.h>
+#include <undo_group_state.h>
 
 /* Undo and redo of the board editors: the undo and redo lists of the frame hold the entries
  * made by BOARD_COMMIT::Push(), which BOARD_UNDO_REDO (board_undo_redo.cpp) applies.
@@ -249,7 +250,7 @@ bool PCB_BASE_EDIT_FRAME::PutDataInPreviousState( PICKED_ITEMS_LIST* aList, bool
     {
         if( !result.dirtyRuleAreas.empty()
                 && (   GetPcbNewSettings()->m_Display.m_TrackClearance == SHOW_WITH_VIA_ALWAYS
-                    || GetPcbNewSettings()->m_Display.m_PadClearance ) )
+                    || GetPcbNewSettings()->m_ViewersDisplay.m_PadClearance ) )
         {
             GetCanvas()->GetView()->UpdateCollidingItems( result.dirtyRuleAreas,
                                                           { PCB_TRACE_T, PCB_ARC_T, PCB_VIA_T,

@@ -802,6 +802,9 @@ void EDA_BASE_FRAME::SelectToolbarAction( const TOOL_ACTION& aAction )
 
 void EDA_BASE_FRAME::RecreateToolbars()
 {
+    if( GetFrameType() == FRAME_PYTHON )    // Frame python has no toolbars
+        return;
+
     wxWindowUpdateLocker dummy( this );
 
     KI_ASSERT( m_toolbarSettings );
@@ -2027,6 +2030,13 @@ void EDA_BASE_FRAME::ChangeUserUnits( EDA_UNITS aUnits )
     e.SetInt( static_cast<int>( aUnits ) );
     e.SetClientData( this );
     ProcessEventLocally( e );
+}
+
+
+void EDA_BASE_FRAME::Raise()
+{
+    if( !KIPLATFORM::UI::ActivateWithoutPresenting( this ) )
+        wxFrame::Raise();
 }
 
 

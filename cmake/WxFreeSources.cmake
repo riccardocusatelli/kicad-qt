@@ -288,6 +288,7 @@ set( KICAD_WX_FREE_SOURCES_eeschema_kiface_objects
     eeschema/sch_io/ltspice/sch_io_ltspice_parser.cpp
     eeschema/sch_io/pads/pads_sch_parser.cpp
     eeschema/sch_io/pads/pads_sch_schematic_builder.cpp
+    eeschema/sch_io/sch_io_wire_detour.cpp
     eeschema/sch_io/pads/pads_sch_symbol_builder.cpp
     eeschema/sch_io/pads/sch_io_pads.cpp
     eeschema/sch_io/sch_io.cpp
@@ -893,6 +894,7 @@ set( KICAD_WX_FREE_SOURCES_pcbnew_kiface_objects
     pcbnew/specctra_import_export/specctra.cpp
     pcbnew/specctra_import_export/specctra_export.cpp
     pcbnew/specctra_import_export/specctra_import.cpp
+    pcbnew/undo_group_state.cpp
     pcbnew/zone_filler.cpp
     )
 

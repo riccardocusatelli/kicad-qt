@@ -68,8 +68,10 @@ set( QA_PCBNEW_SRCS
     test_issue24901.cpp
     test_issue24967.cpp
     test_issue25010.cpp
+    test_issue26111.cpp
     test_issue25110_bezier_line_style.cpp
     test_issue25521.cpp
+    test_issue25650_collinear_arc.cpp
     test_fp_lib_load_save.cpp
     test_io_mgr.cpp
     test_active_layer_update.cpp
@@ -174,10 +176,12 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_creepage_issue24853.cpp
     drc/test_drc_creepage_issue24875.cpp
     drc/test_drc_creepage_issue24885.cpp
+    drc/test_drc_creepage_issue25821.cpp
     drc/test_drc_invalid_outline_issue24078.cpp
     drc/test_drc_issue24264.cpp
     drc/test_drc_issue24211.cpp
     drc/test_drc_silk_rule_area_issue24177.cpp
+    drc/test_drc_invalid_outline_issue24241.cpp
     drc/test_drc_annular_overlap_issue24340.cpp
     drc/test_drc_hole_clearance_issue24355.cpp
     drc/test_drc_physical_clearance.cpp

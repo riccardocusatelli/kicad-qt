@@ -469,7 +469,7 @@ void DIALOG_SHIM::focusParentCanvas( bool aDeferUntilFrameActive )
     if( !target )
         return;
 
-    target->SetFocus();
+    KIPLATFORM::UI::SetFocusWhenActive( target );
 
     if( !aDeferUntilFrameActive || !toolCanvas )
         return;
@@ -496,6 +496,13 @@ void DIALOG_SHIM::focusParentCanvas( bool aDeferUntilFrameActive )
 }
 
 
+void DIALOG_SHIM::Raise()
+{
+    if( !KIPLATFORM::UI::ActivateWithoutPresenting( this ) )
+        wxDialog::Raise();
+}
+
+
 bool DIALOG_SHIM::Show( bool show )
 {
     bool ret;
@@ -503,7 +510,7 @@ bool DIALOG_SHIM::Show( bool show )
     if( show )
     {
 #ifndef __WINDOWS__
-        wxDialog::Raise();  // Needed on OS X and some other window managers (i.e. Unity)
+        Raise(); // Needed on OS X and some other window managers (i.e. Unity)
 #endif
         ret = wxDialog::Show( show );
 
@@ -585,8 +592,6 @@ bool DIALOG_SHIM::Show( bool show )
         // Cap size and pull the dialog back on-screen here, after the minimum has been
         // (re)established above, so the clamp is not overwritten.
         clampToWorkArea();
-
-        KIPLATFORM::UI::EnsureVisible( this );
     }
     else
     {

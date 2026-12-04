@@ -465,7 +465,61 @@ void EDA_DRAW_PANEL_GAL::resizeEvent( QResizeEvent* aEvent )
 {
     ResizeGal();
     QWidget::resizeEvent( aEvent );
+
+    // The first fit often runs before the frame has its final layout, and docks and infobars
+    // resize the canvas later. Until someone zooms or pans, fit again.
+    wxSize clientSize = GetClientSize();
+
+    if( clientSize.x > 0 && clientSize.y > 0 && m_view
+        && m_automaticFit.Holds( m_view->GetScale(), m_view->GetCenter() ) )
+    {
+        ZoomToFit( m_automaticFit.GetBox(), m_automaticFit.GetMarginScale() );
+    }
 }
+
+
+
+
+void EDA_DRAW_PANEL_GAL::ZoomToFit( const BOX2I& aBox, std::optional<double> aMarginScale )
+{
+    KIGFX::VIEW* view = m_view;
+    BOX2I        bBox = aBox;
+
+    if( !view || !m_gal )
+        return;
+
+    // The GAL's world units may have changed since the view was attached.
+    m_gal->ComputeWorldScreenMatrix();
+
+    VECTOR2D screenSize = view->ToWorld( ToVECTOR2I( GetClientSize() ), false ) * view->GetScale();
+
+    // A box with no extent (an empty screen or a lone point) has nothing to fit
+    if( bBox.GetWidth() == 0 && bBox.GetHeight() == 0 )
+        bBox = GetDefaultViewBBox();
+
+    VECTOR2D vsize = bBox.GetSize();
+    double   scale = 1.0 / std::max( fabs( vsize.x / screenSize.x ), fabs( vsize.y / screenSize.y ) );
+
+    // The scale isn't finite for an empty canvas: just center it
+    if( !std::isfinite( scale ) )
+    {
+        view->SetCenter( VECTOR2D( 0, 0 ) );
+        m_automaticFit.Clear();
+        Refresh();
+        return;
+    }
+
+    // Reserve enough margin to limit the amount of the view that might be obscured behind the
+    // infobar.
+    double margin_scale_factor = aMarginScale.value_or( GetClientSize().y < 768 ? 1.10 : 1.04 );
+
+    view->SetScale( scale / margin_scale_factor );
+    view->SetCenter( bBox.Centre() );
+    m_automaticFit.Record( aBox, aMarginScale, view->GetScale(), view->GetCenter() );
+    Refresh();
+}
+
+
 
 
 void EDA_DRAW_PANEL_GAL::ResizeGal( bool aForce )
