@@ -462,6 +462,26 @@ void runScenario( KICAD_MANAGER_FRAME* aWindow )
         check( messages.size() <= 1, "CvPcb opens without errors other than the empty library "
                                      "table of the test" );
 
+        // CvPcb reads the library table again when the libraries of the project are loaded (in
+        // the background): it says again that the table is empty, at any time later
+        QTimer* later = new QTimer( qApp );
+
+        QObject::connect( later, &QTimer::timeout,
+                          [title = messages.isEmpty() ? QString() : messages.first()]()
+                          {
+                              auto* dialog = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+
+                              if( !dialog || title.isEmpty() || dialog->windowTitle() != title )
+                                  return;
+
+                              std::printf( "    message again: \"%s\"\n", qPrintable( title ) );
+
+                              if( !pressButton( dialog, QStringLiteral( "OK" ) ) )
+                                  dialog->reject();
+                          } );
+
+        later->start( 100 );
+
         cvpcb = Kiway.Player( FRAME_CVPCB, false );
         check( cvpcb != nullptr, "the KIFACE of cvpcb with the GUI makes CvPcb" );
         check( cvpcb && cvpcb->isVisible(), "CvPcb is shown" );

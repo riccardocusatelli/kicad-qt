@@ -23,8 +23,7 @@
 
 #include <api/mdw/mdw_envelope.pb.h>
 
-#include <nng/nng.h>
-#include <nng/protocol/reqrep0/rep.h>
+#include <mdw_runtime/mdw_nng.h>
 
 #include <cstdint>
 #include <string>
@@ -111,7 +110,7 @@ BOOST_AUTO_TEST_CASE( SlowClientSeesEachPhaseEnd )
         seen.push_back( receive( client ) );
 
     publisher.Stop();
-    nng_close( client );
+    MdwNngClose( client );
 
     // Only the report in flight when the client came may precede the last of each phase
     const std::vector<std::string> ends = { "receive 8/8", "checkout 2/2", "index 0/0" };
@@ -144,7 +143,7 @@ BOOST_AUTO_TEST_CASE( UnansweredLastReportIsTriedAgain )
     BOOST_CHECK_EQUAL( nng_recv( client, &message, &size, NNG_FLAG_ALLOC ), NNG_ETIMEDOUT );
 
     publisher.Stop();
-    nng_close( client );
+    MdwNngClose( client );
 }
 
 

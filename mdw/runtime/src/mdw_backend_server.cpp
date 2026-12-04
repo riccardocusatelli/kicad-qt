@@ -24,8 +24,7 @@
 #include "mdw_idempotency.h"
 #include "mdw_runtime_internal.h"
 
-#include <nng/nng.h>
-#include <nng/protocol/reqrep0/rep.h>
+#include <mdw_runtime/mdw_nng.h>
 
 #include <google/protobuf/util/message_differencer.h>
 
@@ -298,7 +297,7 @@ bool MDW_BACKEND_SERVER::Start( const std::string& aControlUrl, int aWorkers )
     if( nng_socket_set_size( m_impl->socket, NNG_OPT_RECVMAXSZ, MDW_CONTROL_MAX_BYTES ) != 0
         || nng_listen( m_impl->socket, aControlUrl.c_str(), nullptr, 0 ) != 0 )
     {
-        nng_close( m_impl->socket );
+        MdwNngClose( m_impl->socket );
         return false;
     }
 
@@ -309,7 +308,7 @@ bool MDW_BACKEND_SERVER::Start( const std::string& aControlUrl, int aWorkers )
         if( nng_ctx_open( &ctx, m_impl->socket ) != 0 )
         {
             m_impl->contexts.clear();
-            nng_close( m_impl->socket );
+            MdwNngClose( m_impl->socket );
             return false;
         }
 
@@ -351,7 +350,7 @@ void MDW_BACKEND_SERVER::Stop()
 
     m_impl->workers.clear();
     m_impl->contexts.clear();
-    nng_close( m_impl->socket );
+    MdwNngClose( m_impl->socket );
 }
 
 

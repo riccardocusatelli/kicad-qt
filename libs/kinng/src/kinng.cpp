@@ -44,7 +44,7 @@ static const char TraceNng[] = "KINNG";
 static void closeSocket( nng_socket aSocket )
 {
 #if NNG_MAJOR_VERSION < 2
-    closeSocket( aSocket );
+    nng_close( aSocket );
 #else
     nng_socket_close( aSocket );
 #endif

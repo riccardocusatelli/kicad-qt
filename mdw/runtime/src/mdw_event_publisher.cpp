@@ -22,8 +22,7 @@
 
 #include <api/mdw/mdw_envelope.pb.h>
 
-#include <nng/nng.h>
-#include <nng/protocol/reqrep0/req.h>
+#include <mdw_runtime/mdw_nng.h>
 
 #include <algorithm>
 #include <chrono>
@@ -111,7 +110,7 @@ bool MDW_EVENT_PUBLISHER::Start( const std::string& aEventsUrl )
         || nng_dial( m_impl->socket, aEventsUrl.c_str(), nullptr, NNG_FLAG_NONBLOCK ) != 0
         || nng_aio_alloc( &m_impl->aio, nullptr, nullptr ) != 0 )
     {
-        nng_close( m_impl->socket );
+        MdwNngClose( m_impl->socket );
         return false;
     }
 
@@ -129,7 +128,7 @@ void MDW_EVENT_PUBLISHER::Stop()
 
     // Close the socket before joining so a worker blocked in nng_aio_wait aborts
     // at once rather than waiting out the per-message timeout
-    nng_close( m_impl->socket );
+    MdwNngClose( m_impl->socket );
     m_impl->cv.notify_all();
 
     if( m_impl->worker.joinable() )

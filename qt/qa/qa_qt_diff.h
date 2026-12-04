@@ -31,6 +31,7 @@
 #include <QFile>
 #include <QImage>
 #include <QPointer>
+#include <QProgressDialog>
 #include <QRegularExpression>
 #include <QScreen>
 #include <QHash>
@@ -54,7 +55,7 @@ using QA_QT_FRAMES::settle;
 
 
 /// Run a function on the next modal dialog (the active modal widget: not another dialog that
-/// is shown).
+/// is shown). The progress dialogs of the loading of the documents are not it.
 inline QTimer* onNextModal( std::function<void( QDialog* )> aFunction )
 {
     QTimer* poll = new QTimer();
@@ -64,7 +65,7 @@ inline QTimer* onNextModal( std::function<void( QDialog* )> aFunction )
                       {
                           QDialog* dialog = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
 
-                          if( dialog && dialog->isVisible() )
+                          if( dialog && dialog->isVisible() && !qobject_cast<QProgressDialog*>( dialog ) )
                           {
                               poll->stop();
                               poll->deleteLater();

@@ -22,8 +22,7 @@
 
 #include <mdw_runtime/mdw_backend_server.h>
 
-#include <nng/nng.h>
-#include <nng/protocol/reqrep0/req.h>
+#include <mdw_runtime/mdw_nng.h>
 
 #include <atomic>
 #include <chrono>
@@ -99,7 +98,7 @@ BOOST_AUTO_TEST_CASE( StopDuringReplyIsSafe )
             sender.join();
 
         for( nng_socket client : clients )
-            nng_close( client );
+            MdwNngClose( client );
     }
 
     // Workers left idle would make every stop trivially safe
