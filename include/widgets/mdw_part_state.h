@@ -49,7 +49,7 @@
 
 
 /// One lifecycle action a part offers, which the infobar and the library tree menus show alike
-struct KICOMMON_API MDW_PART_ACTION
+struct KIQT_COMMON_API MDW_PART_ACTION
 {
     enum class ID
     {
@@ -85,7 +85,7 @@ struct KICOMMON_API MDW_PART_ACTION
 };
 
 
-struct KICOMMON_API MDW_PART_STATE
+struct KIQT_COMMON_API MDW_PART_STATE
 {
     bool                              lifecycle = false;    ///< The source advertises LIFECYCLE
     bool                              locking = false;      ///< The source advertises LOCKING

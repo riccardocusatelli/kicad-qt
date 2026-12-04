@@ -44,26 +44,26 @@ struct MDW_CHECKIN_ROW
  * The rows for aChanges in a copy's library order, then by name. A row is allowed unless its change's checkin
  * permission is denied, and ticked when allowed and in aLibraryId, the library the user started from.
  */
-KICOMMON_API std::vector<MDW_CHECKIN_ROW> MdwCheckInRows( const std::vector<MDW_LOCAL_CHANGE>& aChanges,
+KIQT_COMMON_API std::vector<MDW_CHECKIN_ROW> MdwCheckInRows( const std::vector<MDW_LOCAL_CHANGE>& aChanges,
                                                           const MDW_LIBRARY_COPY& aCopy, const wxString& aLibraryId );
 
 /**
  * Carry the user's ticks from aOld onto aRows after the list is read again. A member is matched by library and
  * name, since provisional ids do not survive a re-list. Rows that are new keep their default tick.
  */
-KICOMMON_API void MdwCarryTicks( std::vector<MDW_CHECKIN_ROW>& aRows, const std::vector<MDW_CHECKIN_ROW>& aOld );
+KIQT_COMMON_API void MdwCarryTicks( std::vector<MDW_CHECKIN_ROW>& aRows, const std::vector<MDW_CHECKIN_ROW>& aOld );
 
 /// The ticked rows' changes, which is what a check-in sends
-KICOMMON_API std::vector<MDW_LOCAL_CHANGE> MdwTickedChanges( const std::vector<MDW_CHECKIN_ROW>& aRows );
+KIQT_COMMON_API std::vector<MDW_LOCAL_CHANGE> MdwTickedChanges( const std::vector<MDW_CHECKIN_ROW>& aRows );
 
-KICOMMON_API wxString MdwChangeText( MDW_CHANGE_TYPE aChange );
+KIQT_COMMON_API wxString MdwChangeText( MDW_CHANGE_TYPE aChange );
 
 /// What a check-in did with one member, for the report
-KICOMMON_API wxString MdwMemberOutcome( const MDW_MEMBER_RESULT& aResult );
+KIQT_COMMON_API wxString MdwMemberOutcome( const MDW_MEMBER_RESULT& aResult );
 
 /// The files aSent checked in whole for their format alone that aCheckIn committed. They name no member, so no
 /// member result reports them
-KICOMMON_API std::vector<wxString> MdwAdoptedFiles( const std::vector<MDW_LOCAL_CHANGE>& aSent,
+KIQT_COMMON_API std::vector<wxString> MdwAdoptedFiles( const std::vector<MDW_LOCAL_CHANGE>& aSent,
                                                     const MDW_LIBRARY_CHECKIN&           aCheckIn );
 
 #endif // MDW_LIBRARY_CHECKIN_ROWS_H

@@ -291,6 +291,8 @@ bool MDW_BACKEND_SERVER::Start( const std::string& aControlUrl, int aWorkers )
     if( m_impl->running.load() )
         return true;
 
+    MdwNngInit();
+
     if( nng_rep0_open( &m_impl->socket ) != 0 )
         return false;
 

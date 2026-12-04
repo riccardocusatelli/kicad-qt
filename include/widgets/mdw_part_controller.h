@@ -60,7 +60,7 @@ class wxWindow;
 
 
 /// A part an editor has open, as its source knows it
-struct KICOMMON_API MDW_PART_TARGET
+struct KIQT_COMMON_API MDW_PART_TARGET
 {
     std::shared_ptr<MDW_SOURCE>     source;
     MDW_ITEM_REF                    item;
@@ -81,18 +81,18 @@ struct KICOMMON_API MDW_PART_TARGET
  * serves the row, or while its library is still being listed. A listing without aName gives a target that is not
  * listed, so the part can be checked in.
  */
-KICOMMON_API std::optional<MDW_PART_TARGET> MdwPartTarget( MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow,
+KIQT_COMMON_API std::optional<MDW_PART_TARGET> MdwPartTarget( MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow,
                                                            const wxString& aName, const wxString& aLocalPath );
 
 /**
  * The file the part aName of the aType library at aLibraryPath is saved in, as the library editors resolve it.
  * aListed, the listing's row for the part or null, may name a file a folder symbol shares with others.
  */
-KICOMMON_API wxString MdwTeamPartFile( MDW_LIBRARY_TYPE aType, const wxString& aLibraryPath, const wxString& aName,
+KIQT_COMMON_API wxString MdwTeamPartFile( MDW_LIBRARY_TYPE aType, const wxString& aLibraryPath, const wxString& aName,
                                        const MDW_LIBRARY_MEMBER* aListed );
 
 /// The part aName of aBinding's library as aMembers lists it, unlisted when aMembers lacks it
-KICOMMON_API MDW_PART_TARGET MdwPartTarget( const MDW_TEAM_LIBRARY&                     aBinding,
+KIQT_COMMON_API MDW_PART_TARGET MdwPartTarget( const MDW_TEAM_LIBRARY&                     aBinding,
                                             const std::map<wxString, MDW_MEMBER_ENTRY>& aMembers,
                                             const wxString& aName, const wxString& aLocalPath,
                                             const wxString& aMarker );
@@ -108,27 +108,27 @@ using MDW_PART_UPGRADE = std::function<std::optional<std::string>(
  * A part saved again since the call is left as saved, with VERSION_CONFLICT. aUpgrade saves the file and the part
  * whole when their formats differ, as MDW_PART_EDITOR::CurrentFormat() does.
  */
-KICOMMON_API MDW_OP MdwRestorePart( const MDW_PART_TARGET& aTarget, const wxString& aRevisionId,
+KIQT_COMMON_API MDW_OP MdwRestorePart( const MDW_PART_TARGET& aTarget, const wxString& aRevisionId,
                                     std::function<bool()> aMayWrite, MDW_PART_UPGRADE aUpgrade,
                                     MDW_DONE<MDW_NONE> aDone );
 
 
 /// The state aName moves to, chosen over aParent among the allowed TRANSITION entries of aActions. Nothing on cancel
-KICOMMON_API std::optional<wxString> MdwChooseTransition( wxWindow* aParent, const wxString& aName,
+KIQT_COMMON_API std::optional<wxString> MdwChooseTransition( wxWindow* aParent, const wxString& aName,
                                                           const std::vector<MDW_PART_ACTION>& aActions );
 
 /**
  * The comment moving aName to aTargetStateId needs, asked over aParent when that state's entry in aTransitions requires
  * one. Empty when none is required, nothing on cancel.
  */
-KICOMMON_API std::optional<wxString>
+KIQT_COMMON_API std::optional<wxString>
 MdwTransitionComment( wxWindow* aParent, const wxString& aName,
                       const std::vector<kiapi::workspace::LifecycleTransition>& aTransitions,
                       const wxString& aTargetStateId );
 
 
 /// One part a release lists, as the editor holding it describes it
-struct KICOMMON_API MDW_RELEASE_ITEM
+struct KIQT_COMMON_API MDW_RELEASE_ITEM
 {
     LIB_ID          id;   ///< The part as its editor's library table names it
     MDW_PART_TARGET target;
@@ -143,7 +143,7 @@ struct KICOMMON_API MDW_RELEASE_ITEM
 
 
 /// What the release dialog shows before any part is saved or released
-struct KICOMMON_API MDW_RELEASE_PROMPT
+struct KIQT_COMMON_API MDW_RELEASE_PROMPT
 {
     std::vector<std::pair<wxString, wxString>> rows;     ///< Each part's name and the revision it becomes
     std::vector<wxString>                      concerns; ///< Per row, why it needs the user's say-so or nothing
@@ -156,14 +156,14 @@ struct KICOMMON_API MDW_RELEASE_PROMPT
  * footprint absent from aFacts' listing is missing when its file is not there either, and only not checked in when
  * it is.
  */
-KICOMMON_API wxString MdwFootprintFactText( const MDW_PART_FACTS& aFacts, bool aExists );
+KIQT_COMMON_API wxString MdwFootprintFactText( const MDW_PART_FACTS& aFacts, bool aExists );
 
 /// The prompt for releasing aItems, which says so when the release saves unsaved edits first
-KICOMMON_API MDW_RELEASE_PROMPT MdwReleasePrompt( const std::vector<MDW_RELEASE_ITEM>& aItems );
+KIQT_COMMON_API MDW_RELEASE_PROMPT MdwReleasePrompt( const std::vector<MDW_RELEASE_ITEM>& aItems );
 
 
 /// How one part of a release stands. A part SaveForRelease held back never starts, so it is neither stopped nor failed.
-struct KICOMMON_API MDW_RELEASE_ROW
+struct KIQT_COMMON_API MDW_RELEASE_ROW
 {
     enum class OUTCOME
     {
@@ -177,7 +177,7 @@ struct KICOMMON_API MDW_RELEASE_ROW
 };
 
 
-struct KICOMMON_API MDW_RELEASE_TALLY
+struct KIQT_COMMON_API MDW_RELEASE_TALLY
 {
     size_t released = 0;
     size_t failed = 0;
@@ -185,17 +185,17 @@ struct KICOMMON_API MDW_RELEASE_TALLY
 };
 
 /// Counts the rows. Rows from aStopAt on were not started, so those not held count as stopped.
-KICOMMON_API MDW_RELEASE_TALLY MdwReleaseTally( const std::vector<MDW_RELEASE_ROW>& aRows, size_t aStopAt );
+KIQT_COMMON_API MDW_RELEASE_TALLY MdwReleaseTally( const std::vector<MDW_RELEASE_ROW>& aRows, size_t aStopAt );
 
 /// True when a part that is not held waits behind aRow, so a stop would spare something
-KICOMMON_API bool MdwReleaseCanStop( const std::vector<MDW_RELEASE_ROW>& aRows, size_t aRow );
+KIQT_COMMON_API bool MdwReleaseCanStop( const std::vector<MDW_RELEASE_ROW>& aRows, size_t aRow );
 
 /// How a release that was stopped ended, or nothing when no part was stopped
-KICOMMON_API wxString MdwReleaseSummary( const MDW_RELEASE_TALLY& aTally );
+KIQT_COMMON_API wxString MdwReleaseSummary( const MDW_RELEASE_TALLY& aTally );
 
 
 /// What a part controller needs from the library editor it serves
-class KICOMMON_API MDW_PART_EDITOR
+class KIQT_COMMON_API MDW_PART_EDITOR
 {
 public:
     virtual ~MDW_PART_EDITOR() = default;
@@ -256,7 +256,7 @@ public:
 };
 
 
-class KICOMMON_API MDW_PART_CONTROLLER
+class KIQT_COMMON_API MDW_PART_CONTROLLER
 {
 public:
     /// aChanged runs on the UI thread, while aOwner lives, whenever Message() or the actions may have changed

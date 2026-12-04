@@ -45,7 +45,7 @@ class MDW_SOURCE;
  * document's item and reads its lifecycle and claim again whenever the project's connection changes or
  * a source reports an event, so a new source after a reconnect is picked up. It never polls the backend.
  */
-class KICOMMON_API MDW_DOCUMENT_TRACKER : public wxEvtHandler
+class KIQT_COMMON_API MDW_DOCUMENT_TRACKER : public wxEvtHandler
 {
 public:
     struct STATE

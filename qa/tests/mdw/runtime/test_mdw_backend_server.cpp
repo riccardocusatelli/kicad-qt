@@ -66,6 +66,7 @@ BOOST_AUTO_TEST_CASE( StopDuringReplyIsSafe )
 
         for( nng_socket& client : clients )
         {
+            MdwNngInit();
             BOOST_REQUIRE_EQUAL( nng_req0_open( &client ), 0 );
             nng_socket_set_ms( client, NNG_OPT_SENDTIMEO, 100 );
             nng_socket_set_ms( client, NNG_OPT_RECVTIMEO, 100 );

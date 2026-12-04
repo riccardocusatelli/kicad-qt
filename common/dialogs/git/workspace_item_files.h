@@ -41,15 +41,15 @@
 
 /// Where a check out of aItem writes, its relative path under aProjectDir. Empty when the path is missing, would
 /// land outside the directory, or names a project's local settings, so there is nowhere to check it out to.
-KICOMMON_API wxString WorkspaceCheckoutPath( const wxString& aProjectDir, const MDW_ITEM_INFO& aItem );
+KIQT_COMMON_API wxString WorkspaceCheckoutPath( const wxString& aProjectDir, const MDW_ITEM_INFO& aItem );
 
 /// The file a check in of aItem uploads, which is the one aRecorded (the project's file to item id map, keyed
 /// relative to aProjectDir) holds for it, else its check out path unless aRecorded binds that to another item.
-KICOMMON_API wxString WorkspaceCheckinPath( const std::map<wxString, wxString>& aRecorded, const wxString& aProjectDir,
+KIQT_COMMON_API wxString WorkspaceCheckinPath( const std::map<wxString, wxString>& aRecorded, const wxString& aProjectDir,
                                             const MDW_ITEM_INFO& aItem );
 
 /// The files a user edits for one item, which Save Copy must never replace
-struct KICOMMON_API WORKSPACE_WORKING_FILES
+struct KIQT_COMMON_API WORKSPACE_WORKING_FILES
 {
     explicit WORKSPACE_WORKING_FILES( const wxString& aEdited = wxEmptyString );
 
@@ -74,28 +74,28 @@ struct KICOMMON_API WORKSPACE_WORKING_FILES
  * tree. The item's file there is then another working file, even outside the project. It is empty when that tree
  * could not be found, which leaves an item with no path in the project unresolved.
  */
-KICOMMON_API WORKSPACE_WORKING_FILES WorkspaceWorkingFiles( const std::map<wxString, wxString>& aRecorded,
+KIQT_COMMON_API WORKSPACE_WORKING_FILES WorkspaceWorkingFiles( const std::map<wxString, wxString>& aRecorded,
                                                             const wxString& aProjectDir, const MDW_ITEM_INFO& aItem,
                                                             const std::optional<wxString>& aWorktree = std::nullopt );
 
 /// The display path of aFolder below the folder named aParentName, which is empty for a root
-KICOMMON_API wxString WorkspaceFolderName( const wxString& aParentName, const MDW_FOLDER& aFolder );
+KIQT_COMMON_API wxString WorkspaceFolderName( const wxString& aParentName, const MDW_FOLDER& aFolder );
 
 /// How the Versions list names aRevision, so a status line names it the same way.
-KICOMMON_API wxString WorkspaceRevisionText( const MDW_REVISION& aRevision );
+KIQT_COMMON_API wxString WorkspaceRevisionText( const MDW_REVISION& aRevision );
 
 /// The file aItem is, from its display path or else its id, so no folder or backend id shows
-KICOMMON_API wxString MdwItemFileName( const MDW_ITEM_REF& aItem );
+KIQT_COMMON_API wxString MdwItemFileName( const MDW_ITEM_REF& aItem );
 
 /// How a Compare names one side, the file (or member) the item is and its version, as "amp-board.kicad_sch v1"
-KICOMMON_API wxString MdwVersionSideLabel( const MDW_ITEM_REF& aItem, const MDW_REVISION& aRevision );
+KIQT_COMMON_API wxString MdwVersionSideLabel( const MDW_ITEM_REF& aItem, const MDW_REVISION& aRevision );
 
 /**
  * The older and newer row Compare opens in the Versions list, or nothing when the selection has nothing to compare.
  * aRows counts the versions, newest first. A list with a working copy has it as row 0 above them.
  * One selected row compares with the row below it, the oldest with the working copy. Two compare with each other.
  */
-KICOMMON_API std::optional<std::pair<long, long>> MdwComparePair( long aRows, const std::vector<long>& aSelected,
+KIQT_COMMON_API std::optional<std::pair<long, long>> MdwComparePair( long aRows, const std::vector<long>& aSelected,
                                                                   bool aHasWorkingRow );
 
 /// What one selected row of the Versions list is previewed against
@@ -119,7 +119,7 @@ struct MDW_PREVIEW_BEFORE
  * aHasWorkingRow. Each row shows against the row below it, and the last against nothing unless aOlderUnread says
  * older versions were left unread. A row outside the list is UNREAD.
  */
-KICOMMON_API MDW_PREVIEW_BEFORE MdwPreviewBefore( long aRow, long aRows, bool aHasWorkingRow, bool aOlderUnread );
+KIQT_COMMON_API MDW_PREVIEW_BEFORE MdwPreviewBefore( long aRow, long aRows, bool aHasWorkingRow, bool aOlderUnread );
 
 /// Where a comparison's sides are downloaded under a scratch folder
 struct MDW_COMPARE_PATHS
@@ -132,7 +132,7 @@ struct MDW_COMPARE_PATHS
  * The paths a comparison of aFileName downloads to and opens under aRoot. Without an older version its path is
  * empty, which every viewer takes as an added document rather than a file that failed to load.
  */
-KICOMMON_API MDW_COMPARE_PATHS MdwComparePaths( const wxString& aRoot, const wxString& aFileName, bool aHasOlder );
+KIQT_COMMON_API MDW_COMPARE_PATHS MdwComparePaths( const wxString& aRoot, const wxString& aFileName, bool aHasOlder );
 
 /// The rows Compare opens. Without an older row the newer is the oldest version, compared against nothing
 struct MDW_COMPARE_ROWS
@@ -147,26 +147,26 @@ struct MDW_COMPARE_ROWS
  * MdwComparePair's rows, or for one selected row it pairs with nothing, that row against nothing when
  * MdwPreviewBefore previews it so. The preview's note to double click then always has a comparison to open.
  */
-KICOMMON_API std::optional<MDW_COMPARE_ROWS> MdwCompareRows( long aRows, const std::vector<long>& aSelected,
+KIQT_COMMON_API std::optional<MDW_COMPARE_ROWS> MdwCompareRows( long aRows, const std::vector<long>& aSelected,
                                                              bool aHasWorkingRow, bool aOlderUnread );
 
 /// True when both files exist and their bytes differ. A file that cannot be read says nothing, so it never differs.
-KICOMMON_API bool MdwFilesDiffer( const wxString& aPath, const wxString& aOther );
+KIQT_COMMON_API bool MdwFilesDiffer( const wxString& aPath, const wxString& aOther );
 
 /// The status line after checking in aItem as aRevision.
-KICOMMON_API wxString WorkspaceCheckinReport( const MDW_ITEM_INFO& aItem, const MDW_REVISION& aRevision );
+KIQT_COMMON_API wxString WorkspaceCheckinReport( const MDW_ITEM_INFO& aItem, const MDW_REVISION& aRevision );
 
 /// Where Keep Both saves aPath beside itself, as <name>.<ext>.mine, numbered past any file already there.
-KICOMMON_API wxString WorkspaceKeepBothPath( const wxString& aPath );
+KIQT_COMMON_API wxString WorkspaceKeepBothPath( const wxString& aPath );
 
 /// The file name Save Copy suggests for aRevision of aFileName, as <name>-<label>.<ext>. The name is aMemberName
 /// when it is set, and the revision id's first 7 characters stand in for a label the revision lacks.
-KICOMMON_API wxString MdwRevisionCopyName( const wxString& aFileName, const wxString& aMemberName,
+KIQT_COMMON_API wxString MdwRevisionCopyName( const wxString& aFileName, const wxString& aMemberName,
                                            const MDW_REVISION& aRevision );
 
 /// Why a copy may not be written to aTarget, or empty when it may. aWorkingFiles are the files it must not replace,
 /// matched by the file an existing path opens rather than by its spelling. A path that cannot be checked is refused,
 /// as is any existing file when aWorkingFiles is unresolved.
-KICOMMON_API wxString MdwCopyTargetRefusal( const wxString& aTarget, const WORKSPACE_WORKING_FILES& aWorkingFiles );
+KIQT_COMMON_API wxString MdwCopyTargetRefusal( const wxString& aTarget, const WORKSPACE_WORKING_FILES& aWorkingFiles );
 
 #endif // WORKSPACE_ITEM_FILES_H

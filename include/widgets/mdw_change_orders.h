@@ -64,33 +64,33 @@ struct MDW_CHANGE_ORDERS_SUBJECT
  * The open design as a Change Orders and Reviews subject, named after its project, with the reviews of the
  * revision it is based on, or of every revision when that is unknown.
  */
-KICOMMON_API MDW_CHANGE_ORDERS_SUBJECT MdwDesignSubject( const wxString& aProjectName, const MDW_PROJECT_STATE& aState,
+KIQT_COMMON_API MDW_CHANGE_ORDERS_SUBJECT MdwDesignSubject( const wxString& aProjectName, const MDW_PROJECT_STATE& aState,
                                                          MDW_CHANGE_ORDERS_PAGE aPage );
 
 
 /// Draft, open, approved and unknown categories are open; the rest are closed
-KICOMMON_API bool MdwEcoIsOpen( kiapi::mdw::EcoState aState );
+KIQT_COMMON_API bool MdwEcoIsOpen( kiapi::mdw::EcoState aState );
 
-KICOMMON_API std::vector<kiapi::mdw::Eco> MdwOpenEcos( const std::vector<kiapi::mdw::Eco>& aEcos );
+KIQT_COMMON_API std::vector<kiapi::mdw::Eco> MdwOpenEcos( const std::vector<kiapi::mdw::Eco>& aEcos );
 
 /// "Open change orders on this design: ECO-0007, ECO-0009.", or empty when there are none
-KICOMMON_API wxString MdwDesignEcoNote( const std::vector<kiapi::mdw::Eco>& aOpenEcos );
+KIQT_COMMON_API wxString MdwDesignEcoNote( const std::vector<kiapi::mdw::Eco>& aOpenEcos );
 
 /// The display id, or the title for a change order without one; opaque ids are never shown
-KICOMMON_API wxString MdwEcoName( const kiapi::mdw::Eco& aEco );
+KIQT_COMMON_API wxString MdwEcoName( const kiapi::mdw::Eco& aEco );
 
 /**
  * The review to show for aRevisionId: an approved one wins, then an open one, then one that
  * asks for changes or rejects. An empty aRevisionId considers every revision. Null when none fits.
  */
-KICOMMON_API const kiapi::mdw::Review* MdwPickReview( const std::vector<kiapi::mdw::Review>& aReviews,
+KIQT_COMMON_API const kiapi::mdw::Review* MdwPickReview( const std::vector<kiapi::mdw::Review>& aReviews,
                                                       const wxString&                        aRevisionId );
 
 /**
  * The reviews of exactly aRevisionId, in order.  A review stating no revision is dropped.  An empty
  * aRevisionId keeps every review.  A backend may ignore the revision filter it was sent.
  */
-KICOMMON_API std::vector<kiapi::mdw::Review> MdwReviewsOfRevision( const std::vector<kiapi::mdw::Review>& aReviews,
+KIQT_COMMON_API std::vector<kiapi::mdw::Review> MdwReviewsOfRevision( const std::vector<kiapi::mdw::Review>& aReviews,
                                                                    const wxString&                        aRevisionId );
 
 /**
@@ -99,7 +99,7 @@ KICOMMON_API std::vector<kiapi::mdw::Review> MdwReviewsOfRevision( const std::ve
  * another revision.  Null when the line names no review.  The result points into aReviews and is
  * valid only while that vector is alive and unmodified.
  */
-KICOMMON_API const kiapi::mdw::Review* MdwShownReview( const std::vector<kiapi::mdw::Review>& aReviews,
+KIQT_COMMON_API const kiapi::mdw::Review* MdwShownReview( const std::vector<kiapi::mdw::Review>& aReviews,
                                                        const wxString&                        aRevisionId );
 
 /**
@@ -107,14 +107,14 @@ KICOMMON_API const kiapi::mdw::Review* MdwShownReview( const std::vector<kiapi::
  * or the other-revision and no-review sentences when nothing for aRevisionId applies.
  * aSourceName names the backend when it cannot say which revision an approval covers.
  */
-KICOMMON_API wxString MdwReviewStatusLine( const std::vector<kiapi::mdw::Review>& aReviews, const wxString& aRevisionId,
+KIQT_COMMON_API wxString MdwReviewStatusLine( const std::vector<kiapi::mdw::Review>& aReviews, const wxString& aRevisionId,
                                            const wxString& aSourceName );
 
 /// The reviewer's display name; the user id is opaque and never shown
-KICOMMON_API wxString MdwReviewerName( const kiapi::mdw::Reviewer& aReviewer );
+KIQT_COMMON_API wxString MdwReviewerName( const kiapi::mdw::Reviewer& aReviewer );
 
 /// The details box body; attributes take their names and order from aSchema
-KICOMMON_API wxString MdwEcoDetailsHtml( const kiapi::mdw::Eco& aEco, const kiapi::workspace::Schema& aSchema );
-KICOMMON_API wxString MdwReviewDetailsHtml( const kiapi::mdw::Review& aReview );
+KIQT_COMMON_API wxString MdwEcoDetailsHtml( const kiapi::mdw::Eco& aEco, const kiapi::workspace::Schema& aSchema );
+KIQT_COMMON_API wxString MdwReviewDetailsHtml( const kiapi::mdw::Review& aReview );
 
 #endif // MDW_CHANGE_ORDERS_H

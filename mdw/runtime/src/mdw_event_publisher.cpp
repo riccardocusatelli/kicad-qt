@@ -102,6 +102,8 @@ bool MDW_EVENT_PUBLISHER::Start( const std::string& aEventsUrl )
     if( m_impl->running.load() )
         return true;
 
+    MdwNngInit();
+
     if( nng_req0_open( &m_impl->socket ) != 0 )
         return false;
 
@@ -259,7 +261,7 @@ void MDW_EVENT_PUBLISHER::publishLoop()
 
             nng_aio_set_timeout( aio, 2000 );
             nng_aio_set_msg( aio, msg );
-            nng_send_aio( m_impl->socket, aio );
+            MdwNngSendAio( m_impl->socket, aio );
             nng_aio_wait( aio );
 
             // A failed send hands the message back; a successful exchange leaves
@@ -270,7 +272,7 @@ void MDW_EVENT_PUBLISHER::publishLoop()
             }
             else
             {
-                nng_recv_aio( m_impl->socket, aio );
+                MdwNngRecvAio( m_impl->socket, aio );
                 nng_aio_wait( aio );
 
                 if( nng_aio_result( aio ) == 0 )

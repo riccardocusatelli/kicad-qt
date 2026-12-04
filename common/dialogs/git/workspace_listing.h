@@ -64,12 +64,12 @@ struct WORKSPACE_LISTING_READS
  * The walk ends with CANCELLED once aCancelled is set, which also stops the request in flight, or once aStopped
  * answers true, which it asks before each request.
  */
-KICOMMON_API WORKSPACE_LISTING ReadWorkspaceListing( const std::shared_ptr<MDW_SOURCE>&       aSource,
+KIQT_COMMON_API WORKSPACE_LISTING ReadWorkspaceListing( const std::shared_ptr<MDW_SOURCE>&       aSource,
                                                      std::shared_ptr<const std::atomic<bool>> aCancelled,
                                                      const std::function<bool()>&             aStopped = nullptr );
 
 /// The same walk over aReads, ending with CANCELLED once aStopped answers true before a read
-KICOMMON_API WORKSPACE_LISTING ReadWorkspaceListing( const WORKSPACE_LISTING_READS& aReads,
+KIQT_COMMON_API WORKSPACE_LISTING ReadWorkspaceListing( const WORKSPACE_LISTING_READS& aReads,
                                                      const std::function<bool()>&   aStopped = nullptr );
 
 #endif // WORKSPACE_LISTING_H

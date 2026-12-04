@@ -37,7 +37,7 @@
 
 
 /// The State column for an item; empty without LIFECYCLE and for an editable state the backend does not name
-KICOMMON_API wxString WorkspaceStateCell( const MDW_CAPABILITIES& aCaps, const MDW_LIFECYCLE_STATE& aState,
+KIQT_COMMON_API wxString WorkspaceStateCell( const MDW_CAPABILITIES& aCaps, const MDW_LIFECYCLE_STATE& aState,
                                           const wxString& aRevisionLabel );
 
 /**
@@ -45,7 +45,7 @@ KICOMMON_API wxString WorkspaceStateCell( const MDW_CAPABILITIES& aCaps, const M
  * reads as the library tree's Lifecycle cell does for the member unclaimed and unedited, and is empty without
  * LIFECYCLE.
  */
-KICOMMON_API wxString WorkspaceMemberStateCell( const MDW_CAPABILITIES& aCaps, const MDW_MEMBER_ENTRY& aEntry );
+KIQT_COMMON_API wxString WorkspaceMemberStateCell( const MDW_CAPABILITIES& aCaps, const MDW_MEMBER_ENTRY& aEntry );
 
 
 /// One label and value pair of the Workspace page's details block
@@ -57,7 +57,7 @@ struct WORKSPACE_DETAIL_ROW
 
 
 /// The details rows for an item, in display order. aModified is unset while the local changes are unknown.
-KICOMMON_API std::vector<WORKSPACE_DETAIL_ROW> WorkspaceDetailRows( const MDW_CAPABILITIES& aCaps,
+KIQT_COMMON_API std::vector<WORKSPACE_DETAIL_ROW> WorkspaceDetailRows( const MDW_CAPABILITIES& aCaps,
                                                                     const MDW_ITEM_INFO& aItem,
                                                                     const MDW_LOCK_INFO& aLock,
                                                                     std::optional<bool> aModified,
@@ -68,14 +68,14 @@ KICOMMON_API std::vector<WORKSPACE_DETAIL_ROW> WorkspaceDetailRows( const MDW_CA
  * The details rows for a team library member as its library lists it, with aCaps those of the library's source and
  * aFacts what the listing says of its newest release. aModified is unset while the local changes are unknown.
  */
-KICOMMON_API std::vector<WORKSPACE_DETAIL_ROW> WorkspaceMemberDetailRows( const MDW_CAPABILITIES&              aCaps,
+KIQT_COMMON_API std::vector<WORKSPACE_DETAIL_ROW> WorkspaceMemberDetailRows( const MDW_CAPABILITIES&              aCaps,
                                                                           const MDW_MEMBER_ENTRY&              aEntry,
                                                                           const std::optional<MDW_PART_FACTS>& aFacts,
                                                                           std::optional<bool> aModified,
                                                                           const wxDateTime&   aNow );
 
 /// The Where used value for a member the design places at aReferences
-KICOMMON_API wxString WorkspaceWhereUsedText( const std::vector<wxString>& aReferences );
+KIQT_COMMON_API wxString WorkspaceWhereUsedText( const std::vector<wxString>& aReferences );
 
 
 /// One command the Workspace page offers for the selected item
@@ -120,9 +120,9 @@ struct WORKSPACE_ACTION_FACTS
 
 
 /// The actions an item offers, in menu order, with those not allowed kept so a menu can say why
-KICOMMON_API std::vector<WORKSPACE_ACTION> WorkspaceItemActions( const WORKSPACE_ACTION_FACTS& aFacts );
+KIQT_COMMON_API std::vector<WORKSPACE_ACTION> WorkspaceItemActions( const WORKSPACE_ACTION_FACTS& aFacts );
 
 /// Why aAction is not allowed, after its label, or empty when it is allowed or its label already names the holder
-KICOMMON_API wxString WorkspaceActionRefusal( const WORKSPACE_ACTION& aAction );
+KIQT_COMMON_API wxString WorkspaceActionRefusal( const WORKSPACE_ACTION& aAction );
 
 #endif // WORKSPACE_DETAIL_H

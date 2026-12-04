@@ -56,7 +56,7 @@ struct WORKSPACE_SEARCH_VIEW
  * cancels it. The query owns every search state and its copy, the debounce and any retry delay; the page shows
  * what it is told.
  */
-class KICOMMON_API WORKSPACE_SEARCH_QUERY : public wxEvtHandler
+class KIQT_COMMON_API WORKSPACE_SEARCH_QUERY : public wxEvtHandler
 {
 public:
     /// What the page shows under the list
@@ -123,13 +123,13 @@ private:
 };
 
 /// True for the failures shown as Offline, which keep the rows greyed and offer nothing that needs the server
-KICOMMON_API bool WorkspaceSearchOffline( const MDW_RESULT& aResult );
+KIQT_COMMON_API bool WorkspaceSearchOffline( const MDW_RESULT& aResult );
 
 /// Whether a page showing aShown runs its search again now the project's connection is aState
-KICOMMON_API bool WorkspaceSearchRefreshes( const WORKSPACE_SEARCH_QUERY::STATUS& aShown, MDW_CONNECTION aState );
+KIQT_COMMON_API bool WorkspaceSearchRefreshes( const WORKSPACE_SEARCH_QUERY::STATUS& aShown, MDW_CONNECTION aState );
 
 /// The status a page takes when its session goes offline, keeping aShown's rows greyed under when they were last good
-KICOMMON_API WORKSPACE_SEARCH_QUERY::STATUS WorkspaceOfflineStatus( const WORKSPACE_SEARCH_QUERY::STATUS& aShown,
+KIQT_COMMON_API WORKSPACE_SEARCH_QUERY::STATUS WorkspaceOfflineStatus( const WORKSPACE_SEARCH_QUERY::STATUS& aShown,
                                                                     bool aHasRows, const wxDateTime& aLastGood );
 
 #endif // WORKSPACE_SEARCH_QUERY_H

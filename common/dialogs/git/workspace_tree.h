@@ -75,7 +75,7 @@ struct WORKSPACE_TREE_NODE
  * or library keeps everything below it. An empty filter keeps every row. aItemsMatched says a source's search
  * already matched aItems, so the filter applies only to the libraries, which that search does not reach.
  */
-KICOMMON_API WORKSPACE_TREE_NODE BuildWorkspaceTree( const std::vector<MDW_FOLDER>&            aFolders,
+KIQT_COMMON_API WORKSPACE_TREE_NODE BuildWorkspaceTree( const std::vector<MDW_FOLDER>&            aFolders,
                                                      const std::vector<MDW_ITEM_INFO>&         aItems,
                                                      const std::vector<WORKSPACE_TREE_LIBRARY>& aLibraries,
                                                      const wxString& aFilter, bool aItemsMatched = false );
@@ -86,7 +86,7 @@ using WORKSPACE_TREE_KEY = std::pair<WORKSPACE_TREE_NODE::KIND, wxString>;
 
 /// The nodes from the top of aRoot down to the aKind node with aKey, for expanding a selection; empty when the tree
 /// does not hold it
-KICOMMON_API std::vector<const WORKSPACE_TREE_NODE*> WorkspaceTreePath( const WORKSPACE_TREE_NODE& aRoot,
+KIQT_COMMON_API std::vector<const WORKSPACE_TREE_NODE*> WorkspaceTreePath( const WORKSPACE_TREE_NODE& aRoot,
                                                                         const WORKSPACE_TREE_KEY&  aKey );
 
 #endif // WORKSPACE_TREE_H

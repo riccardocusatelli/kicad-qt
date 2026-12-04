@@ -63,7 +63,7 @@ class MDW_SOURCE;
 
 
 /// Where one library table row's members live
-struct KICOMMON_API MDW_TEAM_LIBRARY
+struct KIQT_COMMON_API MDW_TEAM_LIBRARY
 {
     std::shared_ptr<MDW_SOURCE> source;
     wxString                    library_id;
@@ -76,12 +76,12 @@ struct KICOMMON_API MDW_TEAM_LIBRARY
  * The binding behind the aType library table row aRow; nothing for a row no source serves. The row's marker and
  * expanded URI name the library, so a renamed row still resolves.
  */
-KICOMMON_API std::optional<MDW_TEAM_LIBRARY> MdwTeamLibrary( MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow );
+KIQT_COMMON_API std::optional<MDW_TEAM_LIBRARY> MdwTeamLibrary( MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow );
 
 
 /// MdwTeamLibrary for the row with options aRowOptions and expanded URI aRowPath, with its settings, sources and
 /// source lookup given rather than the process-wide ones
-KICOMMON_API std::optional<MDW_TEAM_LIBRARY>
+KIQT_COMMON_API std::optional<MDW_TEAM_LIBRARY>
 MdwTeamLibrary( bool aEnabled, const MDW_LIBRARY_SOURCES& aSources,
                 const std::function<std::shared_ptr<MDW_SOURCE>( const wxString& )>& aFindSource,
                 MDW_LIBRARY_TYPE aType, const wxString& aRowOptions, const wxString& aRowPath );
@@ -89,18 +89,18 @@ MdwTeamLibrary( bool aEnabled, const MDW_LIBRARY_SOURCES& aSources,
 
 /// True when a save into a team library copy from aSource, null without a session, stays on this machine until it
 /// is checked in. Only a logged-in source that takes no check-ins or has a lifecycle to release through says no.
-KICOMMON_API bool MdwSaveNeedsCheckIn( const std::shared_ptr<MDW_SOURCE>& aSource );
+KIQT_COMMON_API bool MdwSaveNeedsCheckIn( const std::shared_ptr<MDW_SOURCE>& aSource );
 
 
 /// Warn over aParent that a save into the aType library table row aRow stays on this machine until it is checked
 /// in, when MdwSaveNeedsCheckIn holds. Shown once per session for each library. UI thread only.
-KICOMMON_API void MdwWarnLocalSave( wxWindow* aParent, MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow );
+KIQT_COMMON_API void MdwWarnLocalSave( wxWindow* aParent, MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow );
 
 
 /// Keeps MdwWarnLocalSave silent while it lives, for a write the user did not ask for as a save, such as one an
 /// API client makes with nobody at the window, one a check-in follows at once, or a new footprint written to its
 /// library before it is edited. A silenced write leaves the library's warning for the next save the user makes.
-class KICOMMON_API MDW_SILENT_SAVE
+class KIQT_COMMON_API MDW_SILENT_SAVE
 {
 public:
     MDW_SILENT_SAVE();
@@ -114,14 +114,14 @@ public:
 
 
 /// The reference to aMember of aBinding's library that its source's requests take
-KICOMMON_API MDW_ITEM_REF MdwMemberRef( const MDW_TEAM_LIBRARY& aBinding, const MDW_LIBRARY_MEMBER& aMember );
+KIQT_COMMON_API MDW_ITEM_REF MdwMemberRef( const MDW_TEAM_LIBRARY& aBinding, const MDW_LIBRARY_MEMBER& aMember );
 
 
 // MDW_MEMBER_ENTRY, MDW_LIBRARY_LISTING and MdwListedFacts: <mdw/client/mdw_listed_facts.h>
 
 
 /// The libraries whose listings changed since listeners last heard
-struct KICOMMON_API MDW_MEMBER_CHANGES
+struct KIQT_COMMON_API MDW_MEMBER_CHANGES
 {
     bool                                    all = false; ///< Any row may bind or list differently
     std::set<std::pair<wxString, wxString>> libraries;   ///< Source locator and library id, empty id for all
@@ -131,7 +131,7 @@ struct KICOMMON_API MDW_MEMBER_CHANGES
 };
 
 
-class KICOMMON_API MDW_MEMBER_INDEX
+class KIQT_COMMON_API MDW_MEMBER_INDEX
 {
 public:
     using FIND_SOURCE = std::function<std::shared_ptr<MDW_SOURCE>( const wxString& aLocator )>;

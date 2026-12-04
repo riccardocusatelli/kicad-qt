@@ -45,7 +45,7 @@
  * Metadata is fetched off the UI thread whenever the session or its events change, so the pill reads
  * "Checking" rather than guessing until the backend answers.
  */
-class KICOMMON_API MDW_STATUS_PILL : public wxPanel
+class KIQT_COMMON_API MDW_STATUS_PILL : public wxPanel
 {
 public:
     using STATE = MDW_DOCUMENT_TRACKER::STATE;

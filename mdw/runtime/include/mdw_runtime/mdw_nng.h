@@ -29,6 +29,37 @@
 #endif
 
 
+/// Initialise nng before its first use (nng 2; again: no effect).
+inline void MdwNngInit()
+{
+#if NNG_MAJOR_VERSION >= 2
+    nng_init( nullptr );
+#endif
+}
+
+
+/// Send the message of an aio on a socket (nng 2 renamed nng_send_aio).
+inline void MdwNngSendAio( nng_socket aSocket, nng_aio* aAio )
+{
+#if NNG_MAJOR_VERSION < 2
+    nng_send_aio( aSocket, aAio );
+#else
+    nng_socket_send( aSocket, aAio );
+#endif
+}
+
+
+/// Receive a message on a socket into an aio (nng 2 renamed nng_recv_aio).
+inline void MdwNngRecvAio( nng_socket aSocket, nng_aio* aAio )
+{
+#if NNG_MAJOR_VERSION < 2
+    nng_recv_aio( aSocket, aAio );
+#else
+    nng_socket_recv( aSocket, aAio );
+#endif
+}
+
+
 /// Close an nng socket with nng 1 or nng 2.
 inline int MdwNngClose( nng_socket aSocket )
 {

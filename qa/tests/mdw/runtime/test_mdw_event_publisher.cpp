@@ -50,6 +50,7 @@ void report( MDW_EVENT_PUBLISHER& aPublisher, std::uint64_t aDone, std::uint64_t
 nng_socket openIngress( const std::string& aUrl, int aTimeoutMs )
 {
     nng_socket client = NNG_SOCKET_INITIALIZER;
+    MdwNngInit();
     BOOST_REQUIRE_EQUAL( nng_rep0_open( &client ), 0 );
     BOOST_REQUIRE_EQUAL( nng_socket_set_ms( client, NNG_OPT_RECVTIMEO, aTimeoutMs ), 0 );
     BOOST_REQUIRE_EQUAL( nng_listen( client, aUrl.c_str(), nullptr, 0 ), 0 );

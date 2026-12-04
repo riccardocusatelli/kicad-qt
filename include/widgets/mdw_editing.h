@@ -46,13 +46,13 @@ class wxWindow;
  * user did not just trigger. The owning frame's infobar shows it when it has one, otherwise its status bar
  * warning list does. Only an owner with no frame, such as one inside a dialog, gets an error box.
  */
-KICOMMON_API void MdwReportFailure( wxWindow* aOwner, const wxString& aWhat, const wxString& aDetails = wxEmptyString );
+KIQT_COMMON_API void MdwReportFailure( wxWindow* aOwner, const wxString& aWhat, const wxString& aDetails = wxEmptyString );
 
 /**
  * Report a failed result as above, with its headline in the infobar. The transport's own text in
  * MDW_RESULT::detail goes to the status bar warning list, where it can be read and never leads the report.
  */
-KICOMMON_API void MdwReportFailure( wxWindow* aOwner, const wxString& aWhat, const MDW_RESULT& aResult );
+KIQT_COMMON_API void MdwReportFailure( wxWindow* aOwner, const wxString& aWhat, const MDW_RESULT& aResult );
 
 
 /**
@@ -62,19 +62,19 @@ KICOMMON_API void MdwReportFailure( wxWindow* aOwner, const wxString& aWhat, con
  * afterwards either way, unless aOwner is gone. aExpected is the lock the user confirmed removing, which a
  * forced release leaves alone once another claim holds the item.
  */
-KICOMMON_API void MdwSetEditing( wxWindow* aOwner, const std::shared_ptr<MDW_SOURCE>& aSource,
+KIQT_COMMON_API void MdwSetEditing( wxWindow* aOwner, const std::shared_ptr<MDW_SOURCE>& aSource,
                                  const MDW_ITEM_REF& aItem, bool aStart, bool aForce, const wxString& aReason,
                                  std::function<void()> aDone = nullptr,
                                  const std::optional<MDW_LOCK_INFO>& aExpected = std::nullopt );
 
 /// Ask over aOwner for the reason the holder is told when aAction, a RELEASE, removes their claim. Nothing on cancel
-KICOMMON_API std::optional<wxString> MdwAskClaimReason( wxWindow* aOwner, const MDW_CLAIM_ACTION& aAction );
+KIQT_COMMON_API std::optional<wxString> MdwAskClaimReason( wxWindow* aOwner, const MDW_CLAIM_ACTION& aAction );
 
 /**
  * Run aAction, one of MdwClaimActions(), on aItem through MdwSetEditing(). A RELEASE first asks the user
  * for the reason its holder is told, and does nothing when they cancel.
  */
-KICOMMON_API void MdwRunClaimAction( wxWindow* aOwner, const std::shared_ptr<MDW_SOURCE>& aSource,
+KIQT_COMMON_API void MdwRunClaimAction( wxWindow* aOwner, const std::shared_ptr<MDW_SOURCE>& aSource,
                                      const MDW_ITEM_REF& aItem, const MDW_CLAIM_ACTION& aAction,
                                      std::function<void()> aDone = nullptr );
 
