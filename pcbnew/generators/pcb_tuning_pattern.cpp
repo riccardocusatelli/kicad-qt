@@ -470,10 +470,13 @@ void PCB_TUNING_PATTERN::GetMsgPanelInfo( MSG_PANEL_CONTEXT* aContext,
             if( !netclass )
                 netclass = track->GetEffectiveNetClass();
 
-            if( !width )
-                width = track->GetWidth();
-            else if( width != track->GetWidth() )
-                mixedWidth = true;
+            if( track->IsType( { PCB_TRACE_T, PCB_ARC_T } ) )
+            {
+                if( !width )
+                    width = track->GetWidth();
+                else if( width != track->GetWidth() )
+                    mixedWidth = true;
+            }
         }
     }
 

@@ -39,6 +39,8 @@ class SCH_SHEET_PATH;
 class TOOL_MANAGER;
 class SCH_EDIT_FRAME;
 class SCH_BASE_FRAME;
+class SCH_ITEM;
+class SCH_SCREEN;
 class EDA_DRAW_FRAME;
 class TOOL_BASE;
 
@@ -160,6 +162,9 @@ public:
                    RECURSE_MODE aRecurse = RECURSE_MODE::NO_RECURSE ) override;
     COMMIT& Stage( std::vector<EDA_ITEM*> &container, CHANGE_TYPE aChangeType,
                    BASE_SCREEN *aScreen = nullptr ) override;
+
+    /** Retain the pre-edit state of an item already removed from its screen by cleanup. */
+    void RemovedForCleanup( SCH_ITEM* aItem, SCH_SCREEN* aScreen );
 
 private:
     EDA_ITEM* undoLevelItem( EDA_ITEM* aItem ) const override;

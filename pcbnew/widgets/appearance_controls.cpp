@@ -41,6 +41,7 @@
 #include <project.h>
 #include <project/net_settings.h>
 #include <project/project_local_settings.h>
+#include <scoped_set_reset.h>
 #include <settings/color_settings.h>
 #include <settings/settings_manager.h>
 #include <tool/tool_manager.h>
@@ -673,7 +674,7 @@ void APPEARANCE_CONTROLS::showNetclass( const wxString& aClassName, bool aShow )
     if( !board )
         return;
 
-    m_togglingNetclassRatsnestVisibility = true;
+    SCOPED_SET_RESET<bool> batch( m_batchingNetVisibility, true );
 
     for( NETINFO_ITEM* net : board->GetNetInfo() )
     {
@@ -697,13 +698,12 @@ void APPEARANCE_CONTROLS::showNetclass( const wxString& aClassName, bool aShow )
     netGridRefresh();
     m_frame->GetCanvas()->RedrawRatsnest();
     m_frame->GetCanvas()->Refresh();
-    m_togglingNetclassRatsnestVisibility = false;
 }
 
 
-bool APPEARANCE_CONTROLS::IsTogglingNetclassRatsnestVisibility()
+bool APPEARANCE_CONTROLS::IsBatchingNetVisibility() const
 {
-    return m_togglingNetclassRatsnestVisibility;
+    return m_batchingNetVisibility;
 }
 
 

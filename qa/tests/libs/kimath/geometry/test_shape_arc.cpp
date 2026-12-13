@@ -839,6 +839,50 @@ BOOST_DATA_TEST_CASE( CollideSeg, boost::unit_test::data::make( arc_seg_collide_
     }
 }
 
+
+// A wider clearance brings in candidate points farther from the arc, but the reported
+// distance is still the closest one
+BOOST_AUTO_TEST_CASE( CollideSegReportsClosestCandidate )
+{
+    SHAPE_ARC arc( VECTOR2I( -1000000, 0 ), VECTOR2I( 0, 1000000 ), VECTOR2I( 1000000, 0 ), 400000 );
+    SEG       seg( VECTOR2I( -1000000, 1800000 ), VECTOR2I( 1000000, 1800000 ) );
+
+    int      narrowDist = -1;
+    int      wideDist = -1;
+    VECTOR2I narrowPoint;
+    VECTOR2I widePoint;
+
+    BOOST_REQUIRE( arc.Collide( seg, 700000, &narrowDist, &narrowPoint ) );
+    BOOST_REQUIRE( arc.Collide( seg, 1400000, &wideDist, &widePoint ) );
+
+    BOOST_CHECK_EQUAL( narrowDist, 600000 );
+    BOOST_CHECK_EQUAL( wideDist, narrowDist );
+    BOOST_CHECK_EQUAL( widePoint, narrowPoint );
+}
+
+
+// A closed or nearly closed arc is still a stroke of its own width, not just its centerline
+BOOST_AUTO_TEST_CASE( CollideSegAgainstStrokedFullCircle )
+{
+    // A full circle through three points, then an arc whose gap is smaller than the clearance
+    const SHAPE_ARC circle( VECTOR2I( 1000000, 0 ), VECTOR2I( -1000000, 0 ), VECTOR2I( 1000000, 0 ), 400000 );
+    const SHAPE_ARC nearlyClosed( VECTOR2I( 0, 0 ), VECTOR2I( 1000000, 0 ), EDA_ANGLE( 330.0, DEGREES_T ), 400000 );
+    const SEG       above( VECTOR2I( -1000000, 1800000 ), VECTOR2I( 1000000, 1800000 ) );
+
+    for( const SHAPE_ARC& arc : { circle, nearlyClosed } )
+    {
+        int dist = -1;
+
+        BOOST_REQUIRE( arc.Collide( above, 700000, &dist ) );
+        BOOST_CHECK_EQUAL( dist, 600000 );
+        BOOST_CHECK( !arc.Collide( above, 500000 ) );
+
+        // The middle stays hollow
+        BOOST_CHECK( !arc.Collide( SEG( VECTOR2I( -100000, 0 ), VECTOR2I( 100000, 0 ) ), 100000 ) );
+    }
+}
+
+
 struct ARC_DATA_MM
 {
     // Coordinates and dimensions in millimeters

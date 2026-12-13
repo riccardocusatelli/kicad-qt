@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <stack>
 
@@ -527,6 +528,9 @@ public:
     {
         return nullptr;
     }
+
+    /// Empty when the function table does not declare argument counts.
+    virtual std::optional<size_t> GetFuncArgCount( const wxString& aName ) const { return std::nullopt; }
 
 protected:
     std::vector<UOP*> m_ucode;
