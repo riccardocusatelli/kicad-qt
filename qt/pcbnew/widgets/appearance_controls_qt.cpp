@@ -69,6 +69,7 @@
 #include <project.h>
 #include <project/net_settings.h>
 #include <project/project_local_settings.h>
+#include <scoped_set_reset.h>
 #include <settings/color_settings.h>
 #include <settings/settings_manager.h>
 #include <string_utils.h>
@@ -183,7 +184,7 @@ APPEARANCE_CONTROLS::APPEARANCE_CONTROLS( PCB_BASE_FRAME* aParent, QWidget* aFoc
         m_lastSelectedUserPreset( nullptr ),
         m_lastSelectedViewport( nullptr ),
         m_layerContextMenu( nullptr ),
-        m_togglingNetclassRatsnestVisibility( false )
+        m_batchingNetVisibility( false )
 {
     QScreen* screen = QGuiApplication::primaryScreen();
     int      screenHeight = screen ? screen->size().height() : 1080;
@@ -685,7 +686,7 @@ void APPEARANCE_CONTROLS::OnBoardChanged()
 
 void APPEARANCE_CONTROLS::OnNetVisibilityChanged( int aNetCode, bool aVisibility )
 {
-    if( m_togglingNetclassRatsnestVisibility )
+    if( m_batchingNetVisibility )
         return;
 
     netGridSetVisibility( aNetCode, aVisibility );
@@ -1864,20 +1865,18 @@ void APPEARANCE_CONTROLS::onNetContextMenu( int aId, int aRow )
         break;
 
     case ID_SHOW_ALL_NETS:
-        for( NET_GRID_ENTRY& other : m_nets )
-            setNetVisible( other, true );
-
-        netGridRefresh();
-        break;
-
     case ID_HIDE_OTHER_NETS:
     {
-        int keep = net.code;
+        SCOPED_SET_RESET<bool> batch( m_batchingNetVisibility, true );
+        bool                   showAll = aId == ID_SHOW_ALL_NETS;
+        int                    keep = net.code;
 
         for( NET_GRID_ENTRY& other : m_nets )
-            setNetVisible( other, other.code == keep );
+            setNetVisible( other, showAll || other.code == keep );
 
         netGridRefresh();
+        m_frame->GetCanvas()->RedrawRatsnest();
+        m_frame->GetCanvas()->Refresh();
         break;
     }
 

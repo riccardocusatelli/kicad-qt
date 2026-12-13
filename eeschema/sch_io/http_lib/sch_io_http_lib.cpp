@@ -639,10 +639,8 @@ void SCH_IO_HTTP_LIB::connect()
 }
 
 
-LIB_SYMBOL* SCH_IO_HTTP_LIB::loadSymbolFromPart( const wxString& aLibraryPath,
-                                                 const wxString& aSymbolName,
-                                                 const HTTP_LIB_CATEGORY& aCategory,
-                                                 const HTTP_LIB_PART& aPart,
+LIB_SYMBOL* SCH_IO_HTTP_LIB::loadSymbolFromPart( const wxString& aLibraryPath, const wxString& aSymbolName,
+                                                 const HTTP_LIB_CATEGORY& aCategory, const HTTP_LIB_PART& aPart,
                                                  std::set<wxString>& aCustomFields )
 {
     LIB_SYMBOL* symbol = nullptr;
@@ -708,7 +706,7 @@ LIB_SYMBOL* SCH_IO_HTTP_LIB::loadSymbolFromPart( const wxString& aLibraryPath,
             symbol->SetName( aSymbolName );
 
             LIB_ID libId = symbol->GetLibId();
-            libId.SetLibNickname( libNickname );
+            libId.SetLibNickname( LIB_ID::FixIllegalLibNicknameChars( libNickname ) );
             libId.SetSubLibraryName( aCategory.name );
             symbol->SetLibId( libId );
         }
@@ -739,7 +737,7 @@ LIB_SYMBOL* SCH_IO_HTTP_LIB::loadSymbolFromPart( const wxString& aLibraryPath,
         symbol = new LIB_SYMBOL( aSymbolName );
 
         LIB_ID libId = symbol->GetLibId();
-        libId.SetLibNickname( libNickname );
+        libId.SetLibNickname( LIB_ID::FixIllegalLibNicknameChars( libNickname ) );
         libId.SetSubLibraryName( aCategory.name );
         symbol->SetLibId( libId );
     }

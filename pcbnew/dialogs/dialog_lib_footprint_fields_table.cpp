@@ -42,6 +42,7 @@
 #include <trace_helpers.h>
 #include <widgets/grid_text_button_helpers.h>
 #include <widgets/std_bitmap_button.h>
+#include <widgets/wx_filepickerctrl.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 
@@ -205,13 +206,7 @@ DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::DIALOG_LIB_FOOTPRINT_FIELDS_TABLE( FOOTPRINT_
     finishDialogSettings();
 
     SetSize( GetDefaultDialogSize() );
-
     RestorePanelLayout();
-
-    OptOut( m_outputFileName );
-
-    m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
-
     Center();
 
     // Connect Events
@@ -328,7 +323,7 @@ bool DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::TransferDataToWindow()
     ApplyBomFmtPreset( m_cfgBomSettings.m_BomFmtSettings );
     syncBomFmtPresetSelection();
 
-    m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
+    m_outputFileName->SetPath( m_cfgBomSettings.m_BomExportFileName );
 
     m_dataModel->SetGroupingEnabled( m_groupSymbolsBox->GetValue() );
 
@@ -346,8 +341,8 @@ bool DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::TransferDataFromWindow()
     if( !wxDialog::TransferDataFromWindow() )
         return false;
 
-    std::set<KIID_PATH> savedSelection = SaveGridSelection();
-    bool                libraryChanged = false;
+    GRID_STATE gridState = SaveGridState();
+    bool       libraryChanged = false;
 
     bool allChangesApplied = m_dataModel->ApplyData(
             [&]( FOOTPRINT& aFootprint )
@@ -364,7 +359,7 @@ bool DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::TransferDataFromWindow()
             } );
 
     m_dataModel->RebuildRows();
-    RestoreGridSelection( savedSelection );
+    RestoreGridState( gridState );
 
     if( libraryChanged )
         m_parent->SyncLibraryTree( true );
@@ -489,7 +484,7 @@ void DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::OnSaveAndContinue( wxCommandEvent& aEven
 {
     if( TransferDataFromWindow() )
     {
-        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
         ClearModify();
     }
 }
@@ -520,7 +515,7 @@ void DIALOG_LIB_FOOTPRINT_FIELDS_TABLE::OnOk( wxCommandEvent& aEvent )
     if( !TransferDataFromWindow() )
         return;
 
-    m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+    m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
     EndModal( wxID_OK );
 }
 

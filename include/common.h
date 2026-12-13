@@ -204,7 +204,3 @@ KICOMMON_API wxString ExpandPathVariables( const wxString& aPath, const PROJECT*
  */
 KICOMMON_API wxString ResolveProjectPath( const wxString& aPath, const PROJECT* aProject,
                                           const std::function<bool( wxString* )>* aTextResolver = nullptr );
-
-
-
-

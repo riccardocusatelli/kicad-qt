@@ -93,8 +93,8 @@ public:
      * Undo (or redo) @a aEntry on @a aBoard, and turn it into the entry that redoes (or undoes)
      * it: the caller then reverses the picker order and moves it to the other list.
      *
-     * @param aRebuildConnectivity rebuild the connectivity of the board if items with nets
-     *                             have changed (the board editor).
+     * @param aRebuildConnectivity update the connectivity and the ratsnest of the board if items
+     *                             with nets have changed (the board editor).
      */
     static RESULT Apply( BOARD& aBoard, PICKED_ITEMS_LIST& aEntry, LISTENER& aListener,
                          bool aRebuildConnectivity );

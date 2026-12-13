@@ -927,14 +927,14 @@ bool SCH_MOVE_TOOL::doMoveSelection( const TOOL_EVENT& aEvent, SCH_COMMIT* aComm
             else if( axisLock == AXIS_LOCK::VERTICAL )
                 m_cursor.x = prevPos.x;
 
-            // Find potential target sheet for dropping.  This relocation is only meaningful for a
-            // plain move; drag/break/slice reshape existing connections in place and must never
-            // pull items onto a sub-sheet's screen.
+            // Find potential target sheet for dropping
             SCH_SHEET* sheet = nullptr;
 
-            if( m_mode == MOVE )
+            if( dropCanRelocateSelection( selection ) )
+            {
                 sheet = findTargetSheet( selection, m_cursor, selectionHasSheetPins, selectionIsGraphicsOnly,
                                          ctrlDown );
+            }
 
             if( sheet != hoverSheet )
             {
@@ -1133,6 +1133,10 @@ bool SCH_MOVE_TOOL::doMoveSelection( const TOOL_EVENT& aEvent, SCH_COMMIT* aComm
     SCH_SHEET* targetSheet = hoverSheet;
 
     if( selectionHasSheetPins || ( selectionIsGraphicsOnly && !lastCtrlDown ) )
+        targetSheet = nullptr;
+
+    // Re-test the mode, which can change mid-operation
+    if( !dropCanRelocateSelection( selection ) )
         targetSheet = nullptr;
 
     if( hoverSheet )
@@ -1654,6 +1658,30 @@ bool SCH_MOVE_TOOL::dropWouldRecurse( const SCH_SELECTION& aSelection, const SCH
     }
 
     return false;
+}
+
+
+bool SCH_MOVE_TOOL::dropCanRelocateSelection( const SCH_SELECTION& aSelection ) const
+{
+    if( m_mode == MOVE )
+        return true;
+
+    if( m_mode != DRAG )
+        return false;
+
+    if( !m_dragAdditions.empty() || !m_newDragLines.empty() || !m_changedDragLines.empty() )
+        return false;
+
+    if( !m_specialCaseLabels.empty() || !m_specialCaseSheetPins.empty() )
+        return false;
+
+    for( EDA_ITEM* item : aSelection )
+    {
+        if( item->Type() == SCH_LINE_T && item->HasFlag( STARTPOINT ) != item->HasFlag( ENDPOINT ) )
+            return false;
+    }
+
+    return true;
 }
 
 
@@ -2340,12 +2368,11 @@ void SCH_MOVE_TOOL::moveSelectionToSheet( SCH_SELECTION& aSelection, SCH_SHEET* 
         // Moving a group moves its members
         relocated->Move( offset );
 
+        // Undo re-inserts these items as they are, so put them back the way they started
         for( SCH_ITEM* original : originals )
         {
             m_frame->RemoveFromScreen( original, srcScreen );
-
-            // Record in commit with CHT_DONE flag to bypass automatic screen/view operations
-            aCommit->Stage( original, CHT_REMOVE | CHT_DONE, srcScreen );
+            aCommit->RemovedForCleanup( original, srcScreen );
         }
 
         for( SCH_ITEM* copy : copies )
@@ -2398,9 +2425,10 @@ void SCH_MOVE_TOOL::trimDanglingLines( SCH_COMMIT* aCommit )
     for( SCH_ITEM* line : danglers )
     {
         line->SetFlags( STRUCT_DELETED );
-        aCommit->Removed( line, m_frame->GetScreen() );
         updateItem( line, false ); // Update any cached visuals before commit processes
         m_frame->RemoveFromScreen( line, m_frame->GetScreen() );
+        // Keeps the pre-drag geometry so undo restores the line
+        aCommit->RemovedForCleanup( line, m_frame->GetScreen() );
     }
 }
 

@@ -303,6 +303,20 @@ VECTOR2I PAD::GetSize( PCB_LAYER_ID aLayer ) const
 }
 
 
+bool PAD::IsRound( PCB_LAYER_ID aLayer ) const
+{
+    return GetShape( aLayer ) == PAD_SHAPE::CIRCLE
+            || ( GetShape( aLayer ) == PAD_SHAPE::OVAL && GetSize( aLayer ).x == GetSize( aLayer ).y );
+}
+
+
+bool PAD::IsRoundDrill() const
+{
+    return GetDrillShape() == PAD_DRILL_SHAPE::CIRCLE
+            || ( GetDrillShape() == PAD_DRILL_SHAPE::OBLONG && GetDrillSize().x == GetDrillSize().y );
+}
+
+
 void PAD::SetSizeXProp( int aX )
 {
     if( aX <= 0 )
@@ -714,8 +728,7 @@ bool PAD::FlashLayer( int aLayer, bool aOnlyCheckIfPermitted ) const
             if( GetOffset( layer ) == VECTOR2I( 0, 0 ) && GetDrillSize().x >= GetSize( layer ).x )
                 return false;
         }
-        else if( GetShape( layer ) == PAD_SHAPE::OVAL
-                 && GetDrillShape() == PAD_DRILL_SHAPE::OBLONG )
+        else if( GetShape( layer ) == PAD_SHAPE::OVAL && GetDrillShape() == PAD_DRILL_SHAPE::OBLONG )
         {
             if( GetOffset( layer ) == VECTOR2I( 0, 0 )
                     && GetDrillSize().x >= GetSize( layer ).x
@@ -1302,7 +1315,7 @@ void PAD::BuildEffectiveShapes() const
     int      half_width;
     VECTOR2I half_len;
 
-    if( m_padStack.Drill().shape == PAD_DRILL_SHAPE::CIRCLE )
+    if( IsRoundDrill() )
     {
         half_width = half_size.x;
     }
@@ -1319,7 +1332,7 @@ void PAD::BuildEffectiveShapes() const
 
     drawCache.m_effectiveBoundingBox.Merge( drawCache.m_effectiveHoleShape->BBox() );
 
-    if( m_padStack.Drill().shape == PAD_DRILL_SHAPE::CIRCLE )
+    if( IsRoundDrill() )
     {
         int maxHole = m_padStack.GetMaxHoleSize();
         drawCache.m_effectiveBoundingBox.Merge( BOX2I::ByCenter( pos, VECTOR2I( maxHole, maxHole ) ) );
@@ -1351,11 +1364,8 @@ const SHAPE_COMPOUND& PAD::buildEffectiveShape( PCB_LAYER_ID aLayer ) const
     switch( effectiveShape )
     {
     case PAD_SHAPE::CIRCLE:
-        add( new SHAPE_CIRCLE( shapePos, size.x / 2 ) );
-        break;
-
     case PAD_SHAPE::OVAL:
-        if( size.x == size.y ) // the oval pad is in fact a circle
+        if( IsRound( aLayer ) )
         {
             add( new SHAPE_CIRCLE( shapePos, size.x / 2 ) );
         }
@@ -1869,31 +1879,44 @@ bool PAD::IsOnCopperLayer() const
         Padstack().ForEachUniqueLayer(
                 [&]( PCB_LAYER_ID aLayer )
                 {
-                    switch( GetShape( aLayer ) )
+                    if( ( GetShape( aLayer ) == PAD_SHAPE::CIRCLE || GetShape( aLayer ) == PAD_SHAPE::OVAL )
+                        && m_padStack.Offset( aLayer ) == VECTOR2I( 0, 0 ) )
                     {
-                    case PAD_SHAPE::CIRCLE:
-                        if( m_padStack.Offset( aLayer ) == VECTOR2I( 0, 0 )
-                            && m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x )
+                        // Note: dx == dy is not guaranteed for circle pads (or holes?) in legacy boards
+                        if( IsRound( aLayer ) && IsRoundDrill() )
                         {
-                            hasAnnularRing = false;
+                            if( m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x )
+                                hasAnnularRing = false;
                         }
-
-                        break;
-
-                    case PAD_SHAPE::OVAL:
-                        if( m_padStack.Offset( aLayer ) == VECTOR2I( 0, 0 )
-                            && m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x
-                            && m_padStack.Size( aLayer ).y <= m_padStack.Drill().size.y )
+                        else if( IsRoundDrill() )
                         {
-                            hasAnnularRing = false;
+                            if( m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x
+                                && m_padStack.Size( aLayer ).y <= m_padStack.Drill().size.x )
+                            {
+                                hasAnnularRing = false;
+                            }
                         }
-
-                        break;
-
-                    default:
+                        else if( IsRound( aLayer ) )
+                        {
+                            if( m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x
+                                && m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.y )
+                            {
+                                hasAnnularRing = false;
+                            }
+                        }
+                        else
+                        {
+                            if( m_padStack.Size( aLayer ).x <= m_padStack.Drill().size.x
+                                && m_padStack.Size( aLayer ).y <= m_padStack.Drill().size.y )
+                            {
+                                hasAnnularRing = false;
+                            }
+                        }
+                    }
+                    else
+                    {
                         // We could subtract the hole polygon from the shape polygon for these, but it
                         // would be expensive and we're probably well out of the common use cases....
-                        break;
                     }
                 } );
 
@@ -2246,13 +2269,10 @@ void PAD::GetMsgPanelInfo( MSG_PANEL_CONTEXT* aContext, std::vector<MSG_PANEL_IT
     Padstack().ForEachUniqueLayer(
             [&]( PCB_LAYER_ID aLayer )
             {
-                PAD_SHAPE shape = GetShape( aLayer );
-                VECTOR2I  size = GetSize( aLayer );
-
-                circles.insert( shape == PAD_SHAPE::CIRCLE || ( shape == PAD_SHAPE::OVAL && size.x == size.y ) );
-                shapes.insert( shape );
-                widths.insert( size.x );
-                heights.insert( size.y );
+                circles.insert( IsRound( aLayer ) );
+                shapes.insert( GetShape( aLayer ) );
+                widths.insert( GetSize( aLayer ).x );
+                heights.insert( GetSize( aLayer ).y );
             } );
 
     aList.emplace_back( shapes.size() == 1 ? ShowPadShape( *shapes.begin() ) : _( "(mixed shapes)" ), props );
@@ -3055,7 +3075,7 @@ void PAD::TransformShapeToPolygon( SHAPE_POLY_SET& aBuffer, PCB_LAYER_ID aLayer,
     case PAD_SHAPE::CIRCLE:
     case PAD_SHAPE::OVAL:
         // Note: dx == dy is not guaranteed for circle pads in legacy boards
-        if( dx == dy || ( shape == PAD_SHAPE::CIRCLE ) )
+        if( IsRound( aLayer ) )
         {
             TransformCircleToPolygon( aBuffer, padShapePos, dx + aClearance, aMaxError, aErrorLoc,
                                       pad_min_seg_per_circle_count );

@@ -43,6 +43,8 @@
 #include <project.h>
 #include <project/net_settings.h>
 #include <project/project_local_settings.h>
+#include <scoped_set_reset.h>
+#include <scoped_set_reset.h>
 #include <settings/color_settings.h>
 #include <settings/settings_manager.h>
 #include <tool/tool_manager.h>
@@ -700,7 +702,7 @@ void APPEARANCE_CONTROLS::showNetclass( const wxString& aClassName, bool aShow )
     if( !board )
         return;
 
-    m_togglingNetclassRatsnestVisibility = true;
+    SCOPED_SET_RESET<bool> batch( m_batchingNetVisibility, true );
 
     for( NETINFO_ITEM* net : board->GetNetInfo() )
     {
@@ -724,13 +726,12 @@ void APPEARANCE_CONTROLS::showNetclass( const wxString& aClassName, bool aShow )
     netGridRefresh();
     m_frame->GetCanvas()->RedrawRatsnest();
     m_frame->GetCanvas()->Refresh();
-    m_togglingNetclassRatsnestVisibility = false;
 }
 
 
-bool APPEARANCE_CONTROLS::IsTogglingNetclassRatsnestVisibility()
+bool APPEARANCE_CONTROLS::IsBatchingNetVisibility() const
 {
-    return m_togglingNetclassRatsnestVisibility;
+    return m_batchingNetVisibility;
 }
 
 
@@ -841,17 +842,7 @@ void APPEARANCE_CONTROLS::onLayerColorChanged( int layer, const COLOR4D& newColo
 
     m_frame->GetCanvas()->UpdateColors();
 
-    KIGFX::VIEW* view = m_frame->GetCanvas()->GetView();
-    view->UpdateLayerColor( layer );
-    view->UpdateLayerColor( GetNetnameLayer( layer ) );
-
-    if( IsCopperLayer( layer ) )
-    {
-        view->UpdateLayerColor( ZONE_LAYER_FOR( layer ) );
-        view->UpdateLayerColor( VIA_COPPER_LAYER_FOR( layer ) );
-        view->UpdateLayerColor( PAD_COPPER_LAYER_FOR( layer ) );
-        view->UpdateLayerColor( CLEARANCE_LAYER_FOR( layer ) );
-    }
+    m_frame->GetCanvas()->GetView()->UpdateBoardLayerColor( layer );
 
     // Update the bitmap of the layer box
     if( m_frame->IsType( FRAME_PCB_EDITOR ) )
@@ -1008,6 +999,9 @@ void APPEARANCE_CONTROLS::doNetclassContextMenu( int aId )
         {
             if( !m_contextMenuNetclass.IsEmpty() )
             {
+                const bool          wasEnabled = rs->IsHighlightEnabled();
+                const std::set<int> wasNetcodes = rs->GetHighlightNetCodes();
+
                 board->ResetNetHighLight();
                 rs->SetHighlight( false );
 
@@ -1020,7 +1014,7 @@ void APPEARANCE_CONTROLS::doNetclassContextMenu( int aId )
                             rs->SetHighlight( true, code, true );
                         } );
 
-                view->UpdateAllLayersColor();
+                m_frame->GetCanvas()->GetView()->UpdateNetHighlightColors( wasEnabled, wasNetcodes );
                 board->HighLightON();
             }
 

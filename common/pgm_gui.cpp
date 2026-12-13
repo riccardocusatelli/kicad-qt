@@ -108,9 +108,6 @@ bool PGM_GUI::InitPgm( bool aHeadless, bool aIsUnitTest )
     if( commonSettings->m_Api.python_interpreter.IsEmpty() )
         commonSettings->m_Api.python_interpreter = PYTHON_MANAGER::FindPythonInterpreter();
 
-    // Now that translations are available, inform the user if the OS is unsupported
-    WarnUserIfOperatingSystemUnsupported();
-
     GetNotificationsManager().Load();
 
     if( commonSettings->m_Api.enable_server )

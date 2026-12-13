@@ -27,7 +27,6 @@
 #include <wx/version.h>
 #include <config.h>
 #include <boost/version.hpp>
-#include <kiplatform/app.h>
 #include <font/version_info.h>
 #include <build_version.h>
 
@@ -172,8 +171,7 @@ wxString GetVersionInfoData( const wxString& aTitle, bool aHtml, bool aBrief )
 #define OFF "OFF" << eol
 
     wxString version;
-    version << ( KIPLATFORM::APP::IsOperatingSystemUnsupported() ? wxString( wxS( "(UNSUPPORTED)" ) )
-                                                                 : GetBuildVersion() )
+    version << GetBuildVersion()
 #ifdef DEBUG
             << ", debug"
 #else

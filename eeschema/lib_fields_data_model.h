@@ -118,6 +118,8 @@ public:
 
     bool IsCellReadOnly( int aRow, int aCol ) override;
 
+    EMBEDDED_FILES* GetEmbeddedFilesForEdit( EMBEDDED_FILES* aFiles );
+
 private:
     bool unitMatch( LIB_SYMBOL* const& lhItem, LIB_SYMBOL* const& rhItem ) override;
 
@@ -153,4 +155,6 @@ protected:
 
     // Track newly created derived symbols for library manager integration
     std::vector<std::pair<LIB_SYMBOL*, wxString>> m_createdDerivedSymbols; // symbol, library name
+
+    std::map<EMBEDDED_FILES*, EMBEDDED_FILES> m_embeddedFilesForEdit;
 };

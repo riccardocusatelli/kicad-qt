@@ -19,6 +19,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <eda_base_frame.h>
 #include <project.h>
 #include <common.h>
 #include <env_vars.h>
@@ -241,6 +242,18 @@ wxString ExpandTextVars( const wxString& aSource, const std::function<bool( wxSt
 
                     i--; // Adjust for outer loop increment
                     continue;
+                }
+
+                if( isMathExpr )
+                {
+                    const size_t literalLen = ExpressionStringLiteralLength( aSource, i );
+
+                    if( literalLen > 0 )
+                    {
+                        token.append( aSource.Mid( i, literalLen ) );
+                        i += literalLen - 1;
+                        continue;
+                    }
                 }
 
                 if( aSource[i] == '{' )
@@ -1057,4 +1070,3 @@ bool matchWild( const char* pat, const char* text, bool dot_special )
         }
     }
 }
-

@@ -139,6 +139,7 @@ bool CONNECTIVITY_DATA::Build( BOARD* aBoard, PROGRESS_REPORTER* aReporter )
         aReporter->KeepRefreshing( false );
     }
 
+    m_buildCancelled = aReporter && aReporter->IsCancelled();
     return true;
 }
 
@@ -577,6 +578,10 @@ void CONNECTIVITY_DATA::ClearRatsnest()
 {
     for( RN_NET* net : m_nets )
         net->Clear();
+
+    // An incremental update rebuilds only dirty nets, so every cleared net must be one
+    for( int net = 0; net < m_connAlgo->NetCount(); ++net )
+        m_connAlgo->MarkNetAsDirty( net );
 }
 
 

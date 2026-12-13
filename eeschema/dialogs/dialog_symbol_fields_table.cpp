@@ -39,6 +39,7 @@
 #include <widgets/grid_text_button_helpers.h>
 #include <widgets/std_bitmap_button.h>
 #include <widgets/wx_grid.h>
+#include <widgets/wx_filepickerctrl.h>
 #include <wx/debug.h>
 #include <wx/grid.h>
 #include <wx/textdlg.h>
@@ -340,16 +341,7 @@ DIALOG_SYMBOL_FIELDS_TABLE::DIALOG_SYMBOL_FIELDS_TABLE( SCH_EDIT_FRAME* aParent,
     finishDialogSettings();
 
     SetSize( GetDefaultDialogSize() );
-
     RestorePanelLayout();
-
-    OptOut( m_outputFileName );
-
-    if( m_job )
-        m_outputFileName->SetValue( m_job->GetConfiguredOutputPath() );
-    else
-        m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
-
     Center();
 
     // Connect Events
@@ -451,8 +443,10 @@ bool DIALOG_SYMBOL_FIELDS_TABLE::TransferDataToWindow()
     ApplyBomFmtPreset( fmtPreset );
     syncBomFmtPresetSelection();
 
-    if( !m_job )
-        m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
+    if( m_job )
+        m_outputFileName->SetPath( m_job->GetConfiguredOutputPath() );
+    else
+        m_outputFileName->SetPath( m_cfgBomSettings.m_BomExportFileName );
 
     TOOL_MANAGER*       toolManager = m_parent->GetToolManager();
     SCH_SELECTION_TOOL* selectionTool = toolManager->GetTool<SCH_SELECTION_TOOL>();
@@ -829,7 +823,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnSaveAndContinue( wxCommandEvent& aEvent )
 {
     if( TransferDataFromWindow() )
     {
-        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
         m_parent->SaveProject();
         ClearModify();
     }
@@ -845,7 +839,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnCancel( wxCommandEvent& aEvent )
     else
     {
         // Discard any unsaved edit in the output filename field
-        m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
+        m_outputFileName->SetPath( m_cfgBomSettings.m_BomExportFileName );
         Close();
     }
 }
@@ -863,9 +857,9 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnOk( wxCommandEvent& aEvent )
     }
     else
     {
-        if( m_cfgBomSettings.m_BomExportFileName != m_outputFileName->GetValue() )
+        if( m_cfgBomSettings.m_BomExportFileName != m_outputFileName->GetPath() )
         {
-            m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+            m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
             m_parent->OnModify();
         }
 
@@ -927,7 +921,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::DetachFromSchematic()
 
 void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsAdded( SCHEMATIC& aSch, std::vector<SCH_ITEM*>& aSchItem )
 {
-    std::set<KIID_PATH> savedSelection = SaveGridSelection();
+    GRID_STATE gridState = SaveGridState();
 
     SCH_REFERENCE_LIST allRefs;
     m_parent->Schematic().Hierarchy().GetSymbols( allRefs, SYMBOL_FILTER_NON_POWER );
@@ -973,13 +967,13 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsAdded( SCHEMATIC& aSch, std::vector<S
         }
     }
 
-    rebuildRowsPreservingSelection( savedSelection );
+    rebuildRowsPreservingGridState( gridState );
 }
 
 
 void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsRemoved( SCHEMATIC& aSch, std::vector<SCH_ITEM*>& aSchItem )
 {
-    std::set<KIID_PATH> savedSelection = SaveGridSelection();
+    GRID_STATE gridState = SaveGridState();
 
     for( SCH_ITEM* item : aSchItem )
     {
@@ -989,13 +983,13 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsRemoved( SCHEMATIC& aSch, std::vector
             m_dataModel->RemoveReferences( getSheetSymbolReferences( *static_cast<SCH_SHEET*>( item ) ) );
     }
 
-    rebuildRowsPreservingSelection( savedSelection );
+    rebuildRowsPreservingGridState( gridState );
 }
 
 
 void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsChanged( SCHEMATIC& aSch, std::vector<SCH_ITEM*>& aSchItem )
 {
-    std::set<KIID_PATH> savedSelection = SaveGridSelection();
+    GRID_STATE gridState = SaveGridState();
 
     SCH_REFERENCE_LIST allRefs;
     m_parent->Schematic().Hierarchy().GetSymbols( allRefs, SYMBOL_FILTER_NON_POWER );
@@ -1041,7 +1035,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnSchItemsChanged( SCHEMATIC& aSch, std::vector
         }
     }
 
-    rebuildRowsPreservingSelection( savedSelection );
+    rebuildRowsPreservingGridState( gridState );
 }
 
 
@@ -1050,24 +1044,24 @@ void DIALOG_SYMBOL_FIELDS_TABLE::OnSchSheetChanged( SCHEMATIC& aSch )
     m_dataModel->SetPath( aSch.CurrentSheet() );
 
     if( m_dataModel->GetScope() != SCOPE::SCOPE_ALL )
-        rebuildRowsPreservingSelection();
+        rebuildRowsPreservingGridState();
 }
 
 
 void DIALOG_SYMBOL_FIELDS_TABLE::OnSchSelectionChanged( SCHEMATIC& aSch )
 {
     if( m_dataModel->GetScope() == SCOPE::SCOPE_SELECTION )
-        rebuildRowsPreservingSelection();
+        rebuildRowsPreservingGridState();
 }
 
 
-void DIALOG_SYMBOL_FIELDS_TABLE::rebuildRowsPreservingSelection()
+void DIALOG_SYMBOL_FIELDS_TABLE::rebuildRowsPreservingGridState()
 {
-    rebuildRowsPreservingSelection( SaveGridSelection() );
+    rebuildRowsPreservingGridState( SaveGridState() );
 }
 
 
-void DIALOG_SYMBOL_FIELDS_TABLE::rebuildRowsPreservingSelection( const std::set<KIID_PATH>& aSavedSelection )
+void DIALOG_SYMBOL_FIELDS_TABLE::rebuildRowsPreservingGridState( const GRID_STATE& aGridState )
 {
     DisableSelectionEvents();
 
@@ -1075,7 +1069,7 @@ void DIALOG_SYMBOL_FIELDS_TABLE::rebuildRowsPreservingSelection( const std::set<
         updateSelectionItems();
 
     m_dataModel->RebuildRows();
-    RestoreGridSelection( aSavedSelection );
+    RestoreGridState( aGridState );
 
     EnableSelectionEvents();
 }

@@ -1199,7 +1199,12 @@ void SHAPE_POLY_SET::inflate2( int aAmount, int aCircleSegCount, CORNER_STRATEGY
         c.Execute( aAmount, tree );
     }
 
-    importTree( tree, zValues, arcBuffer );
+    // Offset vertices inherit their source z, which would reattach the unoffset arcs
+    if( aAmount == 0 )
+        importTree( tree, zValues, arcBuffer );
+    else
+        importTree( tree, {}, {} );
+
     tree.Clear();
 }
 
@@ -1294,7 +1299,12 @@ void SHAPE_POLY_SET::inflateLine2( const SHAPE_LINE_CHAIN& aLine, int aAmount, i
         c.Execute( aAmount, tree );
     }
 
-    importTree( tree, zValues, arcBuffer );
+    // Offset vertices inherit their source z, which would reattach the unoffset arcs
+    if( aAmount == 0 )
+        importTree( tree, zValues, arcBuffer );
+    else
+        importTree( tree, {}, {} );
+
     tree.Clear();
 }
 

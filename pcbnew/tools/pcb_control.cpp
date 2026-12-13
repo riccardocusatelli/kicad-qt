@@ -51,7 +51,6 @@
 #include <dialogs/dialog_paste_special.h>
 #include <dialogs/html_message_box.h>
 #include <pcb_dimension.h>
-#include <geometry/convex_hull.h>
 #include <geometry/shape_utils.h>
 #include <gal/graphics_abstraction_layer.h>
 #include <footprint.h>
@@ -70,6 +69,7 @@
 #include <pcb_drill_map.h>
 #include <pcb_table.h>
 #include <pcb_tablecell.h>
+#include <pcb_point.h>
 #include <pcb_track.h>
 #include <pcb_generator.h>
 #include <tools/pcb_edit_table_tool.h>
@@ -642,13 +642,7 @@ int PCB_CONTROL::LayerAlphaInc( const TOOL_EVENT& aEvent )
         settings->SetColor( currentLayer, currentColor );
         m_frame->GetCanvas()->UpdateColors();
 
-        KIGFX::VIEW* view = m_frame->GetCanvas()->GetView();
-        view->UpdateLayerColor( currentLayer );
-        view->UpdateLayerColor( GetNetnameLayer( currentLayer ) );
-
-        if( IsCopperLayer( currentLayer ) )
-            view->UpdateLayerColor( ZONE_LAYER_FOR( currentLayer ) );
-
+        m_frame->GetCanvas()->GetView()->UpdateBoardLayerColor( currentLayer );
         m_frame->GetCanvas()->ForceRefresh();
     }
     else
@@ -672,13 +666,7 @@ int PCB_CONTROL::LayerAlphaDec( const TOOL_EVENT& aEvent )
         settings->SetColor( currentLayer, currentColor );
         m_frame->GetCanvas()->UpdateColors();
 
-        KIGFX::VIEW* view = m_frame->GetCanvas()->GetView();
-        view->UpdateLayerColor( currentLayer );
-        view->UpdateLayerColor( GetNetnameLayer( currentLayer ) );
-
-        if( IsCopperLayer( currentLayer ) )
-            view->UpdateLayerColor( ZONE_LAYER_FOR( currentLayer ) );
-
+        m_frame->GetCanvas()->GetView()->UpdateBoardLayerColor( currentLayer );
         m_frame->GetCanvas()->ForceRefresh();
     }
     else
@@ -1300,7 +1288,6 @@ int PCB_CONTROL::Paste( const TOOL_EVENT& aEvent )
                 case PCB_DIM_LEADER_T:
                 case PCB_DIM_ORTHOGONAL_T:
                 case PCB_DIM_RADIAL_T:
-                case PCB_POINT_T:
                     clipDrawItem->SetParent( editorFootprint );
                     pastedItems.push_back( clipDrawItem );
                     break;
@@ -1313,6 +1300,12 @@ int PCB_CONTROL::Paste( const TOOL_EVENT& aEvent )
 
                     break;
                 }
+            }
+
+            for( PCB_POINT* point : clipBoard->Points() )
+            {
+                point->SetParent( editorFootprint );
+                pastedItems.push_back( point );
             }
 
             // Board-scoped constraints ride along like the footprint-scoped ones above, so a
@@ -1597,20 +1590,12 @@ int PCB_CONTROL::ApplyDesignBlockLayout( const TOOL_EVENT& aEvent )
 
     auto generateBoundingBox = []( const std::unordered_set<EDA_ITEM*>& aItems )
     {
-        std::vector<VECTOR2I> bbCorners;
-        bbCorners.reserve( aItems.size() * 4 );
+        std::vector<BOX2I> boxes;
 
         for( EDA_ITEM* item : aItems )
-        {
-            const BOX2I bb = item->GetBoundingBox().GetInflated( 100000 );
-            KIGEOM::CollectBoxCorners( bb, bbCorners );
-        }
+            boxes.push_back( item->GetBoundingBox().GetInflated( 100000 ) );
 
-        std::vector<VECTOR2I> hullVertices;
-        BuildConvexHull( hullVertices, bbCorners );
-
-        SHAPE_LINE_CHAIN hull( hullVertices );
-        return KIGEOM::RectifyPolygon( hull );
+        return KIGEOM::OrthogonalHull( boxes, 100000 );
     };
 
     // Apply the linked design block's layout to a single group. Returns with a
@@ -2713,7 +2698,8 @@ int PCB_CONTROL::UpdateMessagePanel( const TOOL_EVENT& aEvent )
             }
         }
 
-        if( a && b )
+        // A group has no layer of its own for an edge clearance check.
+        if( a && b && !selection.HasType( PCB_GROUP_T ) )
         {
             for( PCB_LAYER_ID edgeLayer : { Edge_Cuts, Margin } )
             {

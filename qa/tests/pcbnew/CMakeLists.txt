@@ -100,6 +100,7 @@ set( QA_PCBNEW_SRCS
     test_issue25880.cpp
     test_issue26111.cpp
     test_issue25110_bezier_line_style.cpp
+    test_issue25474.cpp
     test_issue25521.cpp
     test_issue25621_via_flashing_contact_layer.cpp
     test_issue25650_collinear_arc.cpp
@@ -141,9 +142,11 @@ set( QA_PCBNEW_SRCS
     test_pad_tenting.cpp
     test_plot_edge_cuts_drill_marks.cpp
     test_plot_job_layers.cpp
+    test_plot_job_color_theme.cpp
     test_plot_pad_mask.cpp
     test_plot_footprint_scaled_text.cpp
     test_pcb_textbox.cpp
+    test_pcb_table.cpp
     test_prettifier.cpp
     test_pcb_render_settings.cpp
     test_libeval_compiler.cpp
@@ -157,6 +160,7 @@ set( QA_PCBNEW_SRCS
     test_specctra_export.cpp
     test_step_model_color_transfer.cpp
     test_step_export_embedded_alternates.cpp
+    test_step_export_degenerate_bspline.cpp
     test_board_netlist_updater_fpid_change.cpp
     test_board_netlist_updater_nested_groups.cpp
     test_netlist_group_instances.cpp
@@ -229,6 +233,7 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_skew.cpp
     drc/test_drc_component_classes.cpp
     drc/test_drc_incorrect_text_mirror.cpp
+    drc/test_drc_schematic_parity_issue25687.cpp
     drc/test_drc_text_var_issue24442.cpp
     drc/test_drc_starved_thermal.cpp
     drc/test_drc_orientation.cpp
@@ -250,6 +255,7 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_via_dangling.cpp
     drc/test_drc_keepout_disallow.cpp
     drc/test_drc_netclass_literal.cpp
+    drc/test_drc_issue26076.cpp
     drc/test_drc_tuning_profiles.cpp
     drc/test_drc_creepage.cpp
     drc/test_drc_creepage_issue20480.cpp
@@ -297,6 +303,7 @@ set( QA_PCBNEW_SRCS
     pcb_io/altium/test_altium_pcb_import.cpp
     pcb_io/altium/test_altium_custom_pad_issue23933.cpp
     pcb_io/cadstar/test_cadstar_footprints.cpp
+    pcb_io/pcad/test_pcad_text_position.cpp
     pcb_io/eagle/test_eagle_board_import.cpp
     pcb_io/eagle/test_eagle_binary_import.cpp
     pcb_io/eagle/test_eagle_lbr_import.cpp

@@ -25,6 +25,7 @@
 
 #include <memory>
 
+#include <name_validation.h>
 #include <advanced_config.h>
 #include <string_utils.h>
 #include <pgm_base.h>
@@ -490,7 +491,8 @@ int FOOTPRINT_EDITOR_CONTROL::DuplicateFootprint( const TOOL_EVENT& aEvent )
 
 int FOOTPRINT_EDITOR_CONTROL::RenameFootprint( const TOOL_EVENT& aEvent )
 {
-    LIBRARY_EDITOR_CONTROL* libTool   = m_toolMgr->GetTool<LIBRARY_EDITOR_CONTROL>();
+    LIB_ITEM_NAME_VALIDATOR    charValidator;
+    LIBRARY_EDITOR_CONTROL*    libTool   = m_toolMgr->GetTool<LIBRARY_EDITOR_CONTROL>();
     FOOTPRINT_LIBRARY_ADAPTER* adapter = PROJECT_PCB::FootprintLibAdapter( &m_frame->Prj() );
 
     LIB_ID   fpID = m_frame->GetLibTree()->GetSelectedLibId();
@@ -509,22 +511,29 @@ int FOOTPRINT_EDITOR_CONTROL::RenameFootprint( const TOOL_EVENT& aEvent )
                     wxMessageBox( _( "Footprint must have a name." ) );
                     return false;
                 }
+                else if( LIB_ID::FixIllegalLibItemChars( newName ) != UTF8( newName ) )
+                {
+                    wxMessageBox( wxString::Format( _( "Footprint name may not contain '%s'." ),
+                                                    GetLibFilenameForbiddenCharsForDisplay() ) );
+                    return false;
+                }
 
                 // If no change, accept it without prompting
                 if( oldName != newName && adapter->FootprintExists( libraryName, newName ) )
                 {
                     msg = wxString::Format( _( "Footprint '%s' already exists in library '%s'." ),
-                                            newName, libraryName );
+                                            newName,
+                                            libraryName );
 
-                    KIDIALOG errorDlg( m_frame, msg, _( "Confirmation" ),
-                                       wxOK | wxCANCEL | wxICON_WARNING );
+                    KIDIALOG errorDlg( m_frame, msg, _( "Confirmation" ), wxOK | wxCANCEL | wxICON_WARNING );
                     errorDlg.SetOKLabel( _( "Overwrite" ) );
 
                     return errorDlg.ShowModal() == wxID_OK;
                 }
 
                 return true;
-            } ) )
+            },
+            &charValidator ) )
     {
         return 0;   // canceled by user
     }

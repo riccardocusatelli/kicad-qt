@@ -387,6 +387,8 @@ public:
 
     void SetContents( const std::vector<GROUP>& aGroups )
     {
+        // Let the view cancel any pending scroll while its target row is still alive.
+        BeforeReset();
         m_groups.clear();
 
         for( const GROUP& group : aGroups )
@@ -397,7 +399,7 @@ public:
             m_groups.push_back( buildGroup( group, nullptr ) );
         }
 
-        Cleared();
+        AfterReset();
     }
 
     std::vector<NODE*> Groups() const

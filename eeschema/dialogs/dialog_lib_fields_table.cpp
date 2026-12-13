@@ -43,6 +43,7 @@
 #include <widgets/grid_text_button_helpers.h>
 #include <widgets/grid_text_helpers.h>
 #include <widgets/std_bitmap_button.h>
+#include <widgets/wx_filepickerctrl.h>
 #include <wx/arrstr.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
@@ -86,19 +87,22 @@ private:
 };
 
 
-static GRID_CELL_URL_EDITOR_CONTEXT getDatasheetContext( const std::vector<LIB_SYMBOL*>& aSymbols )
+static GRID_CELL_URL_EDITOR_CONTEXT getDatasheetContext( LIB_FIELDS_EDITOR_GRID_DATA_MODEL* aModel, int aRow )
 {
     std::vector<EMBEDDED_FILES*> embedTargets;
     std::vector<EMBEDDED_FILES*> inheritedFiles;
 
-    for( LIB_SYMBOL* symbol : aSymbols )
+    for( LIB_SYMBOL* symbol : aModel->GetRowReferences( aRow ) )
     {
         if( !symbol )
             continue;
 
-        embedTargets.push_back( symbol->GetEmbeddedFiles() );
+        embedTargets.push_back( aModel->GetEmbeddedFilesForEdit( symbol->GetEmbeddedFiles() ) );
         symbol->AppendParentEmbeddedFiles( inheritedFiles );
     }
+
+    for( EMBEDDED_FILES*& parentFiles : inheritedFiles )
+        parentFiles = aModel->GetEmbeddedFilesForEdit( parentFiles );
 
     return MakeGridCellUrlEditorContext( embedTargets, inheritedFiles );
 }
@@ -214,7 +218,7 @@ protected:
         else if( aEvent.GetId() == MYID_SHOW_DATASHEET )
         {
             wxString datasheetUri = m_grid->GetCellValue( row, col );
-            GRID_CELL_URL_EDITOR_CONTEXT context = getDatasheetContext( m_dataModel->GetRowReferences( row ) );
+            GRID_CELL_URL_EDITOR_CONTEXT context = getDatasheetContext( m_dataModel, row );
 
             GetAssociatedDocument( m_dlg, datasheetUri, &m_dlg->Prj(), PROJECT_SCH::SchSearchS( &m_dlg->Prj() ),
                                    context.m_filesStack );
@@ -373,13 +377,7 @@ DIALOG_LIB_FIELDS_TABLE::DIALOG_LIB_FIELDS_TABLE( SYMBOL_EDIT_FRAME* aParent, SC
     finishDialogSettings();
 
     SetSize( GetDefaultDialogSize() );
-
     RestorePanelLayout();
-
-    OptOut( m_outputFileName );
-
-    m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
-
     Center();
 
     // Connect Events
@@ -492,12 +490,11 @@ wxGridCellEditor* DIALOG_LIB_FIELDS_TABLE::createReferenceEditor()
 
 wxGridCellEditor* DIALOG_LIB_FIELDS_TABLE::createDatasheetEditor()
 {
-    return new GRID_CELL_URL_EDITOR(
-            this, PROJECT_SCH::SchSearchS( &Prj() ),
-            [this]( int aRow )
-            {
-                return getDatasheetContext( m_dataModel->GetRowReferences( aRow ) );
-            } );
+    return new GRID_CELL_URL_EDITOR( this, PROJECT_SCH::SchSearchS( &Prj() ),
+                                     [this]( int aRow )
+                                     {
+                                         return getDatasheetContext( m_dataModel, aRow );
+                                     } );
 }
 
 
@@ -534,7 +531,7 @@ bool DIALOG_LIB_FIELDS_TABLE::TransferDataToWindow()
     ApplyBomFmtPreset( m_cfgBomSettings.m_BomFmtSettings );
     syncBomFmtPresetSelection();
 
-    m_outputFileName->SetValue( m_cfgBomSettings.m_BomExportFileName );
+    m_outputFileName->SetPath( m_cfgBomSettings.m_BomExportFileName );
 
     m_dataModel->SetGroupingEnabled( m_groupSymbolsBox->GetValue() );
 
@@ -564,8 +561,8 @@ bool DIALOG_LIB_FIELDS_TABLE::TransferDataFromWindow()
     if( !wxDialog::TransferDataFromWindow() )
         return false;
 
-    std::set<KIID_PATH> savedSelection = SaveGridSelection();
-    bool                updateCanvas = false;
+    GRID_STATE gridState = SaveGridState();
+    bool       updateCanvas = false;
 
     m_dataModel->ApplyData(
             [&]( LIB_SYMBOL* aSymbol )
@@ -627,7 +624,7 @@ bool DIALOG_LIB_FIELDS_TABLE::TransferDataFromWindow()
 
     ClearModify();
     m_dataModel->RebuildRows();
-    RestoreGridSelection( savedSelection );
+    RestoreGridState( gridState );
     m_parent->RefreshLibraryTree();
 
     if( updateCanvas )
@@ -761,7 +758,7 @@ void DIALOG_LIB_FIELDS_TABLE::OnSaveAndContinue( wxCommandEvent& aEvent )
 {
     if( TransferDataFromWindow() )
     {
-        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+        m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
         ClearModify();
     }
 }
@@ -792,7 +789,7 @@ void DIALOG_LIB_FIELDS_TABLE::OnOk( wxCommandEvent& aEvent )
     if( !TransferDataFromWindow() )
         return;
 
-    m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetValue();
+    m_cfgBomSettings.m_BomExportFileName = m_outputFileName->GetPath();
     EndModal( wxID_OK );
 }
 

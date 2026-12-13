@@ -453,22 +453,6 @@ std::vector<PROPERTY_BASE*> FOOTPRINT::GetDynamicProperties() const
                 return it->second.get();
             };
 
-    for( PCB_FIELD* field : GetFields() )
-    {
-        if( !field->IsMandatory() )
-            continue;
-
-        if( !isFPedit && field->IsPrivate() )
-            continue;
-
-        const wxString& name = field->GetUntranslatedName();
-
-        if( PROPERTY_MANAGER::Instance().GetProperty( TYPE_HASH( FOOTPRINT ), name ) )
-            continue;
-
-        props.push_back( getOrCreate( name ) );
-    }
-
     std::vector<PCB_FIELD*> userFields;
 
     for( PCB_FIELD* field : GetFields() )
@@ -3528,31 +3512,6 @@ const BOX2I FOOTPRINT::ViewBBox() const
 }
 
 
-bool FOOTPRINT::IsLibNameValid( const wxString & aName )
-{
-    const wxChar * invalids = StringLibNameInvalidChars( false );
-
-    if( aName.find_first_of( invalids ) != std::string::npos )
-        return false;
-
-    return true;
-}
-
-
-const wxChar* FOOTPRINT::StringLibNameInvalidChars( bool aUserReadable )
-{
-    // Filename rules are a superset of LIB_ID rules; the machine-readable list is the shared
-    // source of truth, while the human-readable spelling stays local.
-    static const wxString invalidChars = GetLibFilenameForbiddenChars();
-    static const wxChar invalidCharsReadable[] = wxT("% $ < > 'tab' 'return' 'line feed' \\ \" / :");
-
-    if( aUserReadable )
-        return invalidCharsReadable;
-    else
-        return invalidChars.wc_str();
-}
-
-
 void FOOTPRINT::Move( const VECTOR2I& aMoveVector )
 {
     if( aMoveVector.x == 0 && aMoveVector.y == 0 )
@@ -4935,33 +4894,6 @@ bool FOOTPRINT::cmp_padstack::operator()( const PAD* aFirst, const PAD* aSecond 
 #endif
 
 
-bool FOOTPRINT::cmp_zones::operator()( const ZONE* aFirst, const ZONE* aSecond ) const
-{
-    if( aFirst->GetAssignedPriority() != aSecond->GetAssignedPriority() )
-        return aFirst->GetAssignedPriority() < aSecond->GetAssignedPriority();
-
-    if( aFirst->GetLayerSet() != aSecond->GetLayerSet() )
-        return aFirst->GetLayerSet().Seq() < aSecond->GetLayerSet().Seq();
-
-    const SHAPE_POLY_SET aLib = aFirst->GetLibraryOutline();
-    const SHAPE_POLY_SET bLib = aSecond->GetLibraryOutline();
-
-    if( aLib.TotalVertices() != bLib.TotalVertices() )
-        return aLib.TotalVertices() < bLib.TotalVertices();
-
-    for( int ii = 0; ii < aLib.TotalVertices(); ++ii )
-    {
-        if( std::optional<bool> cmp = cmp_points_opt( aLib.CVertex( ii ), bLib.CVertex( ii ) ) )
-            return *cmp;
-    }
-
-    if( aFirst->m_Uuid != aSecond->m_Uuid )
-        return aFirst->m_Uuid < aSecond->m_Uuid;
-
-    return aFirst < aSecond;
-}
-
-
 void FOOTPRINT::TransformPadsToPolySet( SHAPE_POLY_SET& aBuffer, PCB_LAYER_ID aLayer, int aClearance,
                                         int aMaxError, ERROR_LOC aErrorLoc ) const
 {
@@ -5034,7 +4966,8 @@ void FOOTPRINT::TransformPadsToPolySet( SHAPE_POLY_SET& aBuffer, PCB_LAYER_ID aL
 
 void FOOTPRINT::TransformFPShapesToPolySet( SHAPE_POLY_SET& aBuffer, PCB_LAYER_ID aLayer, int aClearance,
                                             int aError, ERROR_LOC aErrorLoc, bool aIncludeText,
-                                            bool aIncludeShapes, bool aIncludePrivateItems ) const
+                                            bool aIncludeShapes, bool aIncludePrivateItems,
+                                            const std::function<bool( const PCB_TEXT& )>& aTextFilter ) const
 {
     for( BOARD_ITEM* item : GraphicalItems() )
     {
@@ -5045,8 +4978,11 @@ void FOOTPRINT::TransformFPShapesToPolySet( SHAPE_POLY_SET& aBuffer, PCB_LAYER_I
         {
             PCB_TEXT* text = static_cast<PCB_TEXT*>( item );
 
-            if( aLayer == UNDEFINED_LAYER || text->GetLayer() == aLayer )
+            if( ( aLayer == UNDEFINED_LAYER || text->GetLayer() == aLayer )
+                    && ( !aTextFilter || aTextFilter( *text ) ) )
+            {
                 text->TransformTextToPolySet( aBuffer, aClearance, aError, aErrorLoc );
+            }
         }
 
         if( item->Type() == PCB_TEXTBOX_T && aIncludeText )
@@ -5085,8 +5021,11 @@ void FOOTPRINT::TransformFPShapesToPolySet( SHAPE_POLY_SET& aBuffer, PCB_LAYER_I
     {
         for( const PCB_FIELD* field : m_fields )
         {
-            if( ( aLayer == UNDEFINED_LAYER || field->GetLayer() == aLayer ) && field->IsVisible() )
+            if( ( aLayer == UNDEFINED_LAYER || field->GetLayer() == aLayer ) && field->IsVisible()
+                    && ( !aTextFilter || aTextFilter( *field ) ) )
+            {
                 field->TransformTextToPolySet( aBuffer, aClearance, aError, aErrorLoc );
+            }
         }
     }
 }
@@ -5304,6 +5243,13 @@ static struct FOOTPRINT_DESC
         propMgr.AddProperty( new PROPERTY<FOOTPRINT, wxString>( _HKI( "Reference" ),
                     &FOOTPRINT::SetReference, &FOOTPRINT::GetReferenceAsString ),
                     groupFields );
+
+        // Rule expressions resolve names at class level, so register these before any panel exists
+        for( FIELD_T fieldType : { FIELD_T::VALUE, FIELD_T::DATASHEET, FIELD_T::DESCRIPTION } )
+        {
+            propMgr.AddProperty( new PCB_FOOTPRINT_FIELD_PROPERTY( GetDefaultFieldName( fieldType, UNTRANSLATED ) ),
+                                 groupFields );
+        }
 
         const wxString propertyFields = _HKI( "Footprint Properties" );
 

@@ -286,9 +286,6 @@ bool PCB_BASE_EDIT_FRAME::PutDataInPreviousState( PICKED_ITEMS_LIST* aList, bool
                                                             PCB_PAD_T } );
         }
 
-        if( result.connectivityChanged )
-            GetBoard()->CompileRatsnest();
-
         if( result.solderMaskChanged )
             HideSolderMask();
     }

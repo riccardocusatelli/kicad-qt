@@ -354,6 +354,13 @@ EDA_ITEM* PCB_GRID_ITEM::Clone() const
 }
 
 
+void PCB_GRID_ITEM::CopyFrom(const BOARD_ITEM* aOther)
+{
+    KI_CHECK( aOther && aOther->Type() == PCB_GRID_ITEM_T, /* void */ );
+    *this = *static_cast<const PCB_GRID_ITEM*>( aOther );
+}
+
+
 void PCB_GRID_ITEM::GetMsgPanelInfo( MSG_PANEL_CONTEXT* aContext, std::vector<MSG_PANEL_ITEM>& aList )
 {
     aList.emplace_back( _( "Grid Item" ), wxEmptyString );

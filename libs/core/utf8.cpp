@@ -96,9 +96,8 @@ int UTF8::uni_forward( const unsigned char* aSequence, unsigned* aResult )
     case 3:
         if( (s[1] & 0xc0) != 0x80 ||
             (s[2] & 0xc0) != 0x80 ||
-            (s[0] == 0xE0 && s[1] < 0xA0)
-            // || (s[0] == 0xED && s[1] > 0x9F)
-        )
+            (s[0] == 0xE0 && s[1] < 0xA0) ||
+            (s[0] == 0xED && s[1] > 0x9F) )
         {
             if( aResult )
                 KI_FAIL_MSG( ( "uni_forward: invalid continuation byte" ) );

@@ -167,23 +167,4 @@ KICOMMON_API int SelectSingleOption( TOOLKIT_WINDOW_ARG aParent, const wxString&
                                      const wxString& aMessage,
                                      const wxArrayString& aOptions );
 
-/**
- * Checks if the operating system is explicitly unsupported and displays a disclaimer message box
- *
- * @return true if the operating system is unsupported
- */
-KICOMMON_API bool WarnUserIfOperatingSystemUnsupported();
-
-/**
- * Check if a path can be shortened relative to the project path.
- * If it can, prompt the user asking whether to make the path relative.
- *
- * @param aParent is the parent window for the prompt dialog.
- * @param path is the file or directory path to consider.
- * @param projectPath is the project directory path.
- * @return The relative path if chosen, otherwise the original path.
- */
-KICOMMON_API wxString MakeRelativePathWithPrompt( TOOLKIT_WINDOW_ARG aParent, const wxString& aPath,
-                                                  const wxString& aProjectPath );
-
 #endif /* __INCLUDE__CONFIRM_H__ */

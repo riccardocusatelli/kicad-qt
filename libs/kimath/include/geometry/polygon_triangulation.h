@@ -205,6 +205,9 @@ public:
         if( VERTEX* simplified = simplifyList( firstVertex ) )
             firstVertex = simplified;
 
+        if( VERTEX* despiked = removeSpikes( firstVertex ) )
+            firstVertex = despiked;
+
         firstVertex->updateList();
 
         /**
@@ -506,6 +509,34 @@ private:
 
         msg.pop_back();
         KI_LOG_TRACE( TRIANGULATE_TRACE, "%s", msg.c_str() );
+    }
+
+    VERTEX* removeSpikes( VERTEX* aStart )
+    {
+        if( !aStart || aStart->next == aStart->prev )
+            return nullptr;
+
+        VERTEX* retval = nullptr;
+        VERTEX* p = aStart;
+        size_t  steps = 2 * m_vertices.size();
+
+        while( steps-- > 0 && p->next != p->prev )
+        {
+            if( *( p->prev ) == *( p->next ) )
+            {
+                VERTEX* keep = p->prev;
+
+                p->next->remove();
+                p->remove();
+                retval = keep;
+                p = keep;
+                continue;
+            }
+
+            p = p->next;
+        }
+
+        return retval;
     }
 
     /**

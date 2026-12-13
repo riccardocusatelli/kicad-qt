@@ -98,13 +98,21 @@ bool BOARD_CONNECTED_ITEM::SetNetCode( int aNetCode, bool aNoAssert )
     else
         m_netinfo = NETINFO_LIST::OrphanedItem();
 
-    if( !aNoAssert )
-        KI_ASSERT( m_netinfo );
+    const bool found = m_netinfo != nullptr;
+
+    KI_ASSERT_MSG( found || aNoAssert, wxString::Format( wxS( "Net code %d is not on the board" ), aNetCode ) );
+
+    // GetNet() callers do not expect null, so a missing net falls back to unconnected
+    if( !found && board )
+        m_netinfo = board->FindNet( NETINFO_LIST::UNCONNECTED );
+
+    if( !m_netinfo )
+        m_netinfo = NETINFO_LIST::OrphanedItem();
 
     if( board && !( GetFlags() & ROUTER_TRANSIENT ) )
         board->InvalidateClearanceCache( m_Uuid );
 
-    return ( m_netinfo != nullptr );
+    return found;
 }
 
 

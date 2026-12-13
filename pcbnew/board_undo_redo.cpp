@@ -35,6 +35,7 @@
 
 #include <board_undo_redo.h>
 #include <embedded_files_undo_item.h>
+#include <undo_connectivity.h>
 #include <undo_group_state.h>
 
 #include <unordered_map>
@@ -47,6 +48,7 @@
 #include <drawing_sheet/ds_proxy_undo_item.h>
 #include <footprint.h>
 #include <lset.h>
+#include <macros.h>
 #include <pad.h>
 #include <pcb_group.h>
 #include <pcb_track.h>
@@ -114,6 +116,50 @@ void BOARD_UNDO_REDO::CompleteEntry( PICKED_ITEMS_LIST& aEntry, unsigned aFirst,
             break;
         }
     }
+}
+
+
+void UNDO_CONNECTIVITY::NoteItem( const EDA_ITEM* aItem )
+{
+    switch( aItem->Type() )
+    {
+    // Net codes key the connectivity tables, and a footprint swaps pads in and out without them
+    case PCB_NETINFO_T:
+    case PCB_PAD_T:
+        m_fullRebuild = true;
+        KI_FALLTHROUGH;
+
+    case PCB_FOOTPRINT_T:
+    case PCB_TRACE_T:
+    case PCB_ARC_T:
+    case PCB_VIA_T:
+    case PCB_ZONE_T:
+        m_dirty = true;
+        break;
+
+    default:
+        break;
+    }
+}
+
+
+void UNDO_CONNECTIVITY::Update( BOARD& aBoard ) const
+{
+    if( !m_dirty )
+        return;
+
+    // An incremental update only searches what changed, so after a cancelled build the rest stays unconnected
+    if( m_fullRebuild || aBoard.GetConnectivity()->IsBuildCancelled() )
+    {
+        aBoard.BuildConnectivity();
+    }
+    else
+    {
+        // Create Net in the track dialog adds a net with no picker of its own
+        aBoard.GetConnectivity()->RefreshNetcodeMap( &aBoard );
+    }
+
+    aBoard.CompileRatsnest();
 }
 
 
@@ -217,7 +263,8 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
                 }
             };
 
-    UNDO_GROUP_STATE groupState( aBoard, aEntry );
+    UNDO_GROUP_STATE  groupState( aBoard, aEntry );
+    UNDO_CONNECTIVITY connectivityUpdate;
 
     // Undo in the reverse order of list creation: (this can allow stacked changes
     // like the same item can be changes and deleted in the same complex command
@@ -253,7 +300,9 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
             }
         }
 
-        // see if we must rebuild the connectivity
+        // see if we must update the connectivity
+        connectivityUpdate.NoteItem( eda_item );
+
         switch( eda_item->Type() )
         {
         case PCB_FOOTPRINT_T:
@@ -429,12 +478,14 @@ BOARD_UNDO_REDO::RESULT BOARD_UNDO_REDO::Apply( BOARD& aBoard, PICKED_ITEMS_LIST
 
     groupState.Restore( aEntry );
 
-    // Connectivity may have changed; rebuild internal caches to remove stale items
-    if( aRebuildConnectivity && result.connectivityChanged )
-        aBoard.BuildConnectivity();
-
     aBoard.GetComponentClassManager().InvalidateComponentClasses();
+
+    // An item restored onto a net deleted since would otherwise get an airline from the update below
     aBoard.SanitizeNetcodes();
+
+    // Connectivity may have changed: update it (incrementally when possible) and the ratsnest
+    if( aRebuildConnectivity )
+        connectivityUpdate.Update( aBoard );
 
     // Invoke bulk BOARD_LISTENER callbacks
     std::vector<BOARD_ITEM*> added_items, deleted_items, changed_items;

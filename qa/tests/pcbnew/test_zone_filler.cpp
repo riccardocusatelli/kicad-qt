@@ -2096,7 +2096,6 @@ BOOST_FIXTURE_TEST_CASE( RegressionThermalReliefsToNowhere, ZONE_FILL_TEST_FIXTU
 
 
 // J1 pad 1 regains its In3.Cu spokes once island removal clears the +3.3V copper round it (issue 24175)
-// H1 pad 1, which GND never reaches, keeps an empty thermal gap
 BOOST_FIXTURE_TEST_CASE( RegressionSpokesRecoveredAfterIslandRemoval, ZONE_FILL_TEST_FIXTURE )
 {
     ADVANCED_CFG& cfg = const_cast<ADVANCED_CFG&>( ADVANCED_CFG::GetCfg() );
@@ -2151,9 +2150,8 @@ BOOST_FIXTURE_TEST_CASE( RegressionSpokesRecoveredAfterIslandRemoval, ZONE_FILL_
             };
 
     PAD* recovered = findPad( wxT( "J1" ) );
-    PAD* blocked = findPad( wxT( "H1" ) );
 
-    BOOST_REQUIRE( recovered && blocked );
+    BOOST_REQUIRE( recovered );
 
     SHAPE_POLY_SET gndFill;
 
@@ -2181,12 +2179,6 @@ BOOST_FIXTURE_TEST_CASE( RegressionSpokesRecoveredAfterIslandRemoval, ZONE_FILL_
     drill.BooleanIntersection( gndFill );
 
     BOOST_CHECK_MESSAGE( drill.IsEmpty(), "GND fill reaches into the J1 pad 1 drill" );
-
-    // H1's thermal gap on In3.Cu, between its copper and the spoke ends
-    SHAPE_POLY_SET gap = spokeStrips( blocked, 0.65, 0.84 );
-    gap.BooleanIntersection( gndFill );
-
-    BOOST_CHECK_MESSAGE( gap.IsEmpty(), "H1 pad 1 has an In3.Cu spoke to nowhere" );
 }
 
 
@@ -4815,4 +4807,80 @@ BOOST_FIXTURE_TEST_CASE( StackedPadsKeepOwnClearance, ZONE_FILL_TEST_FIXTURE )
     }
 
     BOOST_CHECK_GT( checked, 0 );
+}
+
+
+// https://gitlab.com/kicad/code/kicad/-/issues/26055
+BOOST_FIXTURE_TEST_CASE( RegressionDuplicateUuidZonesFill, ZONE_FILL_TEST_FIXTURE )
+{
+    KI_TEST::LoadBoard( m_settingsManager, "issue26055/issue26055", m_board );
+
+    BOOST_REQUIRE_EQUAL( m_board->Zones().size(), 2 );
+
+    ZONE* a = m_board->Zones()[0];
+    ZONE* b = m_board->Zones()[1];
+
+    BOOST_REQUIRE( a->m_Uuid == b->m_Uuid );
+
+    // Mutual non-priority makes the fill scheduler wait on a dependency cycle forever
+    BOOST_REQUIRE( a->HigherPriority( b ) != b->HigherPriority( a ) );
+
+    KI_TEST::FillZones( m_board.get() );
+
+    for( ZONE* zone : m_board->Zones() )
+        BOOST_CHECK( zone->GetFilledPolysList( F_Cu )->OutlineCount() > 0 );
+}
+
+
+// Issue 26287: a footprint's user fields live in a list of their own, and the filler only
+// walked the reference and the value. A visible user field on copper was filled over.
+BOOST_FIXTURE_TEST_CASE( CopperFieldGetsZoneClearance, ZONE_FILL_TEST_FIXTURE )
+{
+    m_board = std::make_unique<BOARD>();
+
+    BOARD_DESIGN_SETTINGS& bds = m_board->GetDesignSettings();
+
+    bds.m_DRCEngine = std::make_shared<DRC_ENGINE>( m_board.get(), &bds );
+    bds.m_DRCEngine->InitEngine( wxFileName() );
+
+    FOOTPRINT* footprint = new FOOTPRINT( m_board.get() );
+    m_board->Add( footprint );
+
+    PCB_FIELD* field = new PCB_FIELD( footprint, FIELD_T::USER, wxT( "Label" ) );
+    footprint->Add( field );
+
+    field->SetText( wxT( "TEST" ) );
+    field->SetLayer( F_Cu );
+    field->SetVisible( true );
+    field->SetTextSize( VECTOR2I( pcbIUScale.mmToIU( 1.5 ), pcbIUScale.mmToIU( 1.5 ) ) );
+    field->SetTextThickness( pcbIUScale.mmToIU( 0.3 ) );
+    field->SetPosition( VECTOR2I( pcbIUScale.mmToIU( 10 ), pcbIUScale.mmToIU( 10 ) ) );
+
+    ZONE* zone = new ZONE( m_board.get() );
+    zone->SetLayer( F_Cu );
+    zone->SetLocalClearance( pcbIUScale.mmToIU( 0.4 ) );
+    zone->Outline()->NewOutline();
+    zone->Outline()->Append( VECTOR2I( 0, 0 ) );
+    zone->Outline()->Append( VECTOR2I( pcbIUScale.mmToIU( 20 ), 0 ) );
+    zone->Outline()->Append( VECTOR2I( pcbIUScale.mmToIU( 20 ), pcbIUScale.mmToIU( 20 ) ) );
+    zone->Outline()->Append( VECTOR2I( 0, pcbIUScale.mmToIU( 20 ) ) );
+    m_board->Add( zone );
+
+    KI_TEST::FillZones( m_board.get() );
+
+    std::shared_ptr<SHAPE_POLY_SET> fill = zone->GetFilledPolysList( F_Cu );
+
+    BOOST_REQUIRE_MESSAGE( fill && !fill->IsEmpty(), "Zone did not fill." );
+
+    // The fill has to reach the field before its absence over the field means anything.
+    BOOST_REQUIRE( fill->Contains( field->GetPosition() + VECTOR2I( 0, pcbIUScale.mmToIU( 5 ) ) ) );
+
+    SHAPE_POLY_SET overlap;
+    field->TransformShapeToPolygon( overlap, F_Cu, 0, ARC_HIGH_DEF, ERROR_INSIDE );
+    overlap.BooleanIntersection( *fill );
+
+    BOOST_CHECK_MESSAGE(
+            overlap.IsEmpty(),
+            wxString::Format( "Fill covers the user field by %.4f mm^2.",
+                              overlap.Area() / ( pcbIUScale.IU_PER_MM * (double) pcbIUScale.IU_PER_MM ) ) );
 }

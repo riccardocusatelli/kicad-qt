@@ -310,37 +310,3 @@ int SelectSingleOption( TOOLKIT_WINDOW_ARG aParent, const wxString& aTitle,
 }
 
 
-bool WarnUserIfOperatingSystemUnsupported()
-{
-    if( !KIPLATFORM::APP::IsOperatingSystemUnsupported() )
-        return false;
-
-    std::unique_ptr<QMessageBox> dlg( newMessageBox( nullptr, QMessageBox::Warning,
-            _( "Unsupported Operating System" ),
-            _( "This operating system is not supported by KiCad and its dependencies." ),
-            _( "Any issues with KiCad on this system cannot be reported to the official "
-               "bugtracker." ) ) );
-
-    dlg->addButton( QMessageBox::Ok );
-    dlg->exec();
-
-    return true;
-}
-
-
-wxString MakeRelativePathWithPrompt( TOOLKIT_WINDOW_ARG aParent, const wxString& aPath,
-                                     const wxString& aProjectPath )
-{
-    wxString   baseDir = wxFileName::DirName( aProjectPath ).GetPathWithSep();
-    wxFileName targetPath( aPath );
-    wxFileName relPathTest( aPath );
-
-    // Test if making the path relative is possible before asking the user if they want to do it
-    if( relPathTest.MakeRelativeTo( baseDir ) )
-    {
-        if( IsOK( aParent, wxString::Format( _( "Do you want to use a path relative to\n'%s'?" ), baseDir ) ) )
-            targetPath.MakeRelativeTo( baseDir );
-    }
-
-    return targetPath.GetFullPath();
-}

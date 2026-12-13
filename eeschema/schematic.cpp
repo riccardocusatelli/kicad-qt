@@ -2311,7 +2311,7 @@ void SCHEMATIC::RecomputeIntersheetRefs()
             if( fields.size() == 1 && fields[0].GetTextPos() == globalLabel->GetPosition() )
                 globalLabel->AutoplaceFields( CurrentSheet().LastScreen(), AUTOPLACE_AUTO );
 
-            CurrentSheet().LastScreen()->Update( globalLabel );
+            CurrentSheet().LastScreen()->UpdateDisplayBounds( globalLabel );
 
             for( SCH_FIELD& field : globalLabel->GetFields() )
                 field.ClearBoundingBoxCache();
@@ -2391,7 +2391,16 @@ wxString SCHEMATIC::GetOperatingPoint( const wxString& aNetName, int aPrecision,
 int SCHEMATIC::FixupJunctionsAfterImport( const std::function<void( SCH_LINE*, SCH_LINE* )>& aOnSplit )
 {
     SCH_SCREENS screens( Root() );
-    int         count = 0;
+
+    return FixupJunctionsAfterImport( screens, aOnSplit );
+}
+
+
+int SCHEMATIC::FixupJunctionsAfterImport( SCH_SCREENS& aScreens,
+                                          const std::function<void( SCH_LINE*, SCH_LINE* )>& aOnSplit )
+{
+    SCH_SCREENS& screens = aScreens;
+    int          count = 0;
 
     for( SCH_SCREEN* screen = screens.GetFirst(); screen; screen = screens.GetNext() )
     {
