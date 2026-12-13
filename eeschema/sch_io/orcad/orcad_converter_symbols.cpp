@@ -224,7 +224,7 @@ wxString OrcadPinNameMarkup( const wxString& aName )
 
     auto commitPending = [&]()
     {
-        if( pending )
+        if( pending != 0 )
         {
             flushOverbar();
             result += pending;
@@ -235,7 +235,7 @@ wxString OrcadPinNameMarkup( const wxString& aName )
     // Otherwise the marker follows each overbarred character
     for( wxUniChar character : aName )
     {
-        if( character == '\\' && pending )
+        if( character == '\\' && pending != 0 )
         {
             overbar += pending;
             pending = 0;

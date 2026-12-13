@@ -215,7 +215,6 @@ function( kicad_wx_free_restrict_targets )
         pcbnew_cli_kiface pcbnew_cli_kiface_archive
         s3d_plugin_idf s3d_plugin_oce s3d_plugin_vrml     # 3D models (VRML export, render)
         kicad_3d_import     # the VRML/X3D and STEP/IGES importers of the 3D plugins
-        step_shape_models   # the models of simple solids of the Altium importer
 
         # The QA without the GUI (KICAD_BUILD_QA_TESTS, see qa/CMakeLists.txt)
         qa_utils qa_kimath qa_sexpr

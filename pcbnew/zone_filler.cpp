@@ -4945,3 +4945,44 @@ bool ZONE_FILLER::refillZoneFromCache( ZONE* aZone, PCB_LAYER_ID aLayer, SHAPE_P
     return true;
 }
 
+
+
+bool FillAllBoardZones( BOARD* aBoard, PROGRESS_REPORTER* aReporter )
+{
+    BOARD_COMMIT       commit( aBoard );
+    TEARDROP_MANAGER   teardropMgr( aBoard );
+    std::vector<ZONE*> toFill;
+
+    // Zone-connected pads are judged after the fill, never by the fill being replaced
+    teardropMgr.SetDeferZoneTest( true );
+    teardropMgr.UpdateTeardrops( commit, nullptr, nullptr, true /* forceFullUpdate */ );
+
+    aBoard->IncrementTimeStamp();    // Clear caches
+
+    for( ZONE* zone : aBoard->Zones() )
+        toFill.push_back( zone );
+
+    ZONE_FILLER filler( aBoard, &commit );
+
+    if( aReporter )
+        filler.SetProgressReporter( aReporter );
+
+    bool filled = filler.Fill( toFill );
+
+    if( filled )
+    {
+        teardropMgr.PruneTeardropsInZones( commit );
+
+        if( aReporter )
+            aReporter->AdvancePhase();
+
+        commit.Push( _( "Fill Zone(s)" ), SKIP_CONNECTIVITY | ZONE_FILL_OP );
+    }
+    else
+    {
+        commit.Revert();
+    }
+
+    aBoard->BuildConnectivity();
+    return filled;
+}

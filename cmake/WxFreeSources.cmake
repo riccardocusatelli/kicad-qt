@@ -40,6 +40,7 @@ set( KICAD_WX_FREE_TARGETS
     pcbnew_cli_kiface_iface
     pcbnew_kiface_objects
     sprint_layout2pcbnew
+    step_shape_models
     target30012pcbnew
     zint
     )
