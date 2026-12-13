@@ -939,7 +939,7 @@ void PCB_NET_INSPECTOR_PANEL::OnBoardNetSettingsChanged( BOARD& aBoard )
 
 void PCB_NET_INSPECTOR_PANEL::OnBoardRatsnestChanged( BOARD& aBoard )
 {
-    if( IsShownOnScreen() )
+    if( isPanelShown() )
         scheduleNetsListRebuild( false );
 }
 

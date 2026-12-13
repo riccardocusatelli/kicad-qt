@@ -126,6 +126,45 @@ inline bool wxSafeYield( void* = nullptr, bool = false ) { return true; }
 
 wxString wxNow();
 
+
+enum wxSignal
+{
+    wxSIGNONE = 0,
+    wxSIGHUP,
+    wxSIGINT,
+    wxSIGQUIT,
+    wxSIGILL,
+    wxSIGTRAP,
+    wxSIGABRT,
+    wxSIGEMT,
+    wxSIGFPE,
+    wxSIGKILL,
+    wxSIGBUS,
+    wxSIGSEGV,
+    wxSIGSYS,
+    wxSIGPIPE,
+    wxSIGALRM,
+    wxSIGTERM
+};
+
+enum wxKillError
+{
+    wxKILL_OK,
+    wxKILL_BAD_SIGNAL,
+    wxKILL_ACCESS_DENIED,
+    wxKILL_NO_PROCESS,
+    wxKILL_ERROR
+};
+
+enum wxKillFlags
+{
+    wxKILL_NOCHILDREN = 0,
+    wxKILL_CHILDREN = 1
+};
+
+int  wxKill( long aPid, wxSignal aSig = wxSIGTERM, wxKillError* aRc = nullptr,
+             int aFlags = wxKILL_NOCHILDREN );
+
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

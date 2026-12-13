@@ -412,6 +412,8 @@ set( KIQT_COMMON_COMPAT_SRCS
     widgets/up_down_tree.cpp
     widgets/widget_hotkey_list.cpp
     widgets/wx_dataviewctrl.cpp
+    widgets/wx_dirpickerctrl.cpp
+    widgets/wx_filepickerctrl.cpp
     widgets/wx_grid.cpp
     widgets/wx_listbox.cpp
     widgets/wx_splitter_window.cpp

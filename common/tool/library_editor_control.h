@@ -26,6 +26,7 @@
 class EDA_DRAW_FRAME;
 class MDW_PART_EDITOR;
 class TOOL_MENU;
+class wxValidator;
 
 /**
  * Module editor specific tools.

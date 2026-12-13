@@ -24,7 +24,7 @@
 
 #include <wx/string.h>
 
-#include "dialog_sheet_name_entry_base.h"
+#include <dialog_sheet_name_entry_base.h>
 
 class SCHEMATIC;
 

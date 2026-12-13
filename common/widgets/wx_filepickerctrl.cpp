@@ -61,7 +61,7 @@ WX_FILEPICKERCTRL::WX_FILEPICKERCTRL( wxWindow *parent, wxWindowID id, const wxS
     m_textCtrl->Bind( wxEVT_TEXT,
             [this]( wxCommandEvent& event )
             {
-                wxFileDirPickerEvent pickerEvent( wxEVT_FILEPICKER_CHANGED, this, m_windowId, m_textCtrl->GetValue() );
+                wxFileDirPickerEvent pickerEvent( wxEVT_FILEPICKER_CHANGED, this, GetId(), m_textCtrl->GetValue() );
                 wxPostEvent( this, pickerEvent );
                 event.Skip();
             } );

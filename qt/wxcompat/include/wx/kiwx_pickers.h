@@ -123,6 +123,14 @@ public:
     {
     }
 
+    /// As wxWidgets: the event of the picker @a aGenerator.
+    wxFileDirPickerEvent( wxEventType aType, wxObject* aGenerator, int aId, const wxString& aPath ) :
+            wxCommandEvent( aType, aId ),
+            m_path( aPath )
+    {
+        SetEventObject( aGenerator );
+    }
+
     wxString GetPath() const { return m_path; }
     void SetPath( const wxString& aPath ) { m_path = aPath; }
 

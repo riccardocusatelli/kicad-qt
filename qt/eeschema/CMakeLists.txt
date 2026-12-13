@@ -77,6 +77,7 @@ set( KIQT_EESCHEMA_GUI_SRCS
     dialogs/dialog_schematic_setup.cpp
     dialogs/dialog_shape_properties.cpp
     dialogs/dialog_sheet_pin_properties.cpp
+    dialogs/dialog_sheet_name_entry.cpp
     dialogs/dialog_sheet_properties.cpp
     dialogs/dialog_sim_command.cpp
     dialogs/dialog_sim_format_value.cpp
@@ -261,6 +262,7 @@ kiqt_generate_fbp_compat( KIQT_EESCHEMA_COMPAT_FBP_SRCS
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sch_import_settings_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_shape_properties_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sheet_pin_properties_base.fbp
+    ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sheet_name_entry_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sheet_properties_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sim_command_base.fbp
     ${CMAKE_SOURCE_DIR}/eeschema/dialogs/dialog_sim_format_value_base.fbp

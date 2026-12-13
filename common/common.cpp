@@ -19,7 +19,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <eda_base_frame.h>
 #include <project.h>
 #include <common.h>
 #include <env_vars.h>
