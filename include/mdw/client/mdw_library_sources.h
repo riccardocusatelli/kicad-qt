@@ -30,6 +30,7 @@
 #define MDW_CLIENT_LIBRARY_SOURCES_H
 
 #include <git/git_library_members.h>
+#include <json_conversions.h>
 #include <kicommon.h>
 #include <mdw/client/mdw_capabilities.h>
 #include <mdw/client/mdw_client_types.h>
