@@ -263,11 +263,14 @@ jobs:
           set -e
           VERSION=${{ steps.package.outputs.version }}
           SERIES=$(echo $VERSION | cut -d. -f1-2)
+          # After a release tag upstream calls the branch X.Y.Z-unknown: the libraries have the X.Y.Z tag
+          BASE=${VERSION%%-*}
           C=$PWD/pkg/KiCad.app/Contents
           mkdir -p libs
           for repo in kicad-symbols kicad-footprints kicad-templates; do
             echo "::group::$repo"
             git clone -q --depth 1 --branch $VERSION https://gitlab.com/kicad/libraries/$repo.git libs/$repo \
+              || git clone -q --depth 1 --branch $BASE https://gitlab.com/kicad/libraries/$repo.git libs/$repo \
               || git clone -q --depth 1 --branch $SERIES https://gitlab.com/kicad/libraries/$repo.git libs/$repo
             git -C libs/$repo log -1 --format='%H %d'
             cmake -S libs/$repo -B libs/build-$repo -G Ninja -DCMAKE_INSTALL_PREFIX=$PWD/libs/inst

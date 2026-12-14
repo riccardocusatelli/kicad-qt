@@ -399,11 +399,16 @@ jobs:
           # The libraries of the version of KiCad (its tag, else the branch of its series)
           $version = ( Select-String -Path cmake\KiCadVersion.cmake -Pattern 'KICAD_SEMANTIC_VERSION "([^"]+)"' ).Matches[0].Groups[1].Value
           $series = ( $version -split '\.' )[0..1] -join '.'
+          # After a release tag upstream calls the branch X.Y.Z-unknown: the libraries have the X.Y.Z tag
+          $base = ( $version -split '-' )[0]
           New-Item -ItemType Directory -Force -Path libs | Out-Null
 
           foreach( $repo in 'kicad-symbols', 'kicad-footprints', 'kicad-templates' ) {
             Write-Output "::group::$repo"
             git clone -q --depth 1 --branch $version "https://gitlab.com/kicad/libraries/$repo.git" "libs\$repo"
+            if( $LASTEXITCODE -ne 0 ) {
+              git clone -q --depth 1 --branch $base "https://gitlab.com/kicad/libraries/$repo.git" "libs\$repo"
+            }
             if( $LASTEXITCODE -ne 0 ) {
               git clone -q --depth 1 --branch $series "https://gitlab.com/kicad/libraries/$repo.git" "libs\$repo"
               if( $LASTEXITCODE -ne 0 ) { exit $LASTEXITCODE }
