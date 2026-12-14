@@ -19,13 +19,14 @@
 
 #pragma once
 
+#include <kicommon.h>
 #include <wx/panel.h>
 #include <wx/textctrl.h>
 #include <wx/filepicker.h>
 #include <widgets/std_bitmap_button.h>
 
 
-class KICOMMON_API WX_DIRPICKERCTRL : public wxPanel
+class KIQT_COMMON_API WX_DIRPICKERCTRL : public wxPanel
 {
 public:
     WX_DIRPICKERCTRL( wxWindow *parent, wxWindowID id, const wxString& path = wxEmptyString,
