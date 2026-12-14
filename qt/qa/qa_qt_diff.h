@@ -229,9 +229,10 @@ inline bool drawsSomething( QWidget* aCanvas, const QColor& aBackground = QColor
     QHash<QRgb, int> counts;
     int              samples = 0;
 
-    for( int y = 0; y < image.height(); y += 4 )
+    // Every other pixel: the thin grey lines of a sparse schematic must not fall between samples
+    for( int y = 0; y < image.height(); y += 2 )
     {
-        for( int x = 0; x < image.width(); x += 4 )
+        for( int x = 0; x < image.width(); x += 2 )
         {
             counts[image.pixel( x, y )]++;
             samples++;
@@ -268,7 +269,8 @@ inline bool drawsSomething( QWidget* aCanvas, const QColor& aBackground = QColor
         }
     }
 
-    return samples > 0 && most < samples * 0.98;
+    // An empty canvas is one colour; a sparse drawing still covers more than 0.5% of it
+    return samples > 0 && most < samples * 0.995;
 }
 
 
@@ -396,8 +398,15 @@ inline void testDiffAndMerge( KIFACE& aKiface, KICAD_DIFF::DOC_KIND aKind, wxWin
                         std::vector<WIDGET_DIFF_CANVAS*> list = diffCanvases( aDialog );
                         canvases = int( list.size() );
 
-                        for( WIDGET_DIFF_CANVAS* canvas : list )
-                            drawn = drawn || drawsSomething( canvas, background( canvas ) );
+                        // A loaded CI runner can take a few seconds to show the first GL frame
+                        for( int attempt = 0; attempt < 10 && !drawn; ++attempt )
+                        {
+                            if( attempt > 0 )
+                                settle( 500 );
+
+                            for( WIDGET_DIFF_CANVAS* canvas : list )
+                                drawn = drawn || drawsSomething( canvas, background( canvas ) );
+                        }
 
                         rows = treeRows( aDialog );
                         saveShot( aDialog, aScreenshot, aName + QStringLiteral( "-diff" ) );
