@@ -36,7 +36,7 @@
 
 #include <3d_viewer/eda_3d_viewer_settings.h>
 #include <cli_progress_reporter.h>
-#include <drc/drc_test_provider.h>
+#include <drc/drc_provider.h>
 #include <reporter.h>
 #include <footprint_editor_settings.h>
 #include <kiface_base.h>
@@ -65,7 +65,7 @@ static struct IFACE : public KIFACE_BASE
     bool OnKifaceStart( PGM_BASE* aProgram, int aCtlBits, KIWAY_SERVICES* aKiway ) override
     {
         // The kiface is linked from static archives: keep the self-registering DRC tests.
-        LinkDrcTestProviders();
+        LinkDrcProviders();
 
         InitSettings( new PCBNEW_SETTINGS );
 

@@ -72,7 +72,7 @@ endfunction()
 #
 # An object that is only reached through a static constructor (a self-registering DRC test
 # provider, for instance) is not pulled in: something must refer to it (see
-# LinkDrcTestProviders()).
+# LinkDrcProviders()).
 function( add_headless_kiface target )
     cmake_parse_arguments( ARG "" "OUTPUT_NAME;OBJECTS;LIKE" "SOURCES;USAGE;ARCHIVES;LIBRARIES"
                            ${ARGN} )

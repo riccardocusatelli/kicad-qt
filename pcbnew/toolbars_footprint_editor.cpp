@@ -286,10 +286,8 @@ void FOOTPRINT_EDIT_FRAME::configureToolbars()
     auto pluginControlFactory =
             [this]( ACTION_TOOLBAR* aToolbar )
             {
-                bool haveApiPlugins = Pgm().GetCommonSettings()->m_Api.enable_server
-                                        && !PgmGui().GetPluginManager().GetActionsForScope( PluginActionScope() ).empty();
-
-                if( haveApiPlugins )
+                if( Pgm().GetCommonSettings()->m_Api.enable_server
+                    && !PgmGui().GetPluginManager().GetActionsForScope( PluginActionScope(), true ).empty() )
                 {
                     aToolbar->AddScaledSeparator( aToolbar->GetParent() );
                     AddApiPluginTools( aToolbar );

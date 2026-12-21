@@ -60,6 +60,16 @@ KIWAY::~KIWAY()
 }
 
 
+void KIWAY::OnKiwayEnd()
+{
+    KIWAY_BASE::OnKiwayEnd();
+
+    // A fast exit skips this object's destructor, and a history trim cut short loses the history
+    if( m_local_history )
+        m_local_history->StopBackgroundWork();
+}
+
+
 void KIWAY::SetTop( QMainWindow* aTop )
 {
     m_top = aTop;

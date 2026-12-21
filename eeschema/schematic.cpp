@@ -1949,7 +1949,51 @@ bool SCHEMATIC::resolveCrossReference( wxString* token, int aDepth ) const
             return true;    // Stop looking
         }
 
-        // Symbol not found - set unresolved error
+        // Allow referencing sheet names as well.
+        SCH_SHEET*     foundSheet = nullptr;
+        SCH_SHEET_PATH foundSheetPath;
+
+        auto findSheetByName =
+                [&]( bool aCaseSensitive )
+                {
+                    for( const SCH_SHEET_PATH& sheet : Hierarchy() )
+                    {
+                        SCH_SHEET* candidate = sheet.Last();
+
+                        if( !candidate )
+                            continue;
+
+                        if( wxString name = candidate->GetName();
+                            aCaseSensitive ? name == ref : name.CmpNoCase( ref ) == 0 )
+                        {
+                            foundSheet = candidate;
+                            foundSheetPath = sheet;
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
+
+        if( !findSheetByName( true ) )
+            findSheetByName( false );
+
+        if( foundSheet )
+        {
+            if( foundSheet->ResolveTextVar( &foundSheetPath, &fieldName, aDepth + 1 ) )
+            {
+                *token = std::move( fieldName );
+            }
+            else
+            {
+                *token = wxString::Format( wxT( "<Unresolved: %s:%s>" ), foundSheet->GetName(),
+                                           fieldName );
+            }
+
+            return true;
+        }
+
+        // Symbol and sheet not found - set unresolved error
         *token = wxString::Format( wxT( "<Unresolved: %s>" ), ref );
         return true;
     }
@@ -3680,7 +3724,8 @@ void SCHEMATIC::AddVariant( const wxString& aVariantName )
 }
 
 
-void SCHEMATIC::DeleteVariantDefinition( const wxString& aVariantName )
+// By value, so a name taken from m_variantNames or m_currentVariant survives the reset
+void SCHEMATIC::DeleteVariantDefinition( wxString aVariantName )
 {
     if( m_currentVariant == aVariantName )
         SetCurrentVariant( wxEmptyString );
@@ -3690,7 +3735,8 @@ void SCHEMATIC::DeleteVariantDefinition( const wxString& aVariantName )
 }
 
 
-void SCHEMATIC::DeleteVariant( const wxString& aVariantName, SCH_COMMIT* aCommit )
+// By value, so a name taken from an item variant survives the item erases
+void SCHEMATIC::DeleteVariant( wxString aVariantName, SCH_COMMIT* aCommit )
 {
     KI_CHECK( m_rootSheet, /* void */ );
 
@@ -3701,7 +3747,8 @@ void SCHEMATIC::DeleteVariant( const wxString& aVariantName, SCH_COMMIT* aCommit
 }
 
 
-void SCHEMATIC::RenameVariant( const wxString& aOldName, const wxString& aNewName, SCH_COMMIT* aCommit )
+// By value, so names taken from m_variantNames survive the erase
+void SCHEMATIC::RenameVariant( wxString aOldName, wxString aNewName, SCH_COMMIT* aCommit )
 {
     KI_CHECK( m_rootSheet, /* void */ );
     KI_CHECK( !aOldName.IsEmpty() && !aNewName.IsEmpty(), /* void */ );

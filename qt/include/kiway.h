@@ -138,6 +138,9 @@ public:
      */
     virtual void GetActions( std::vector<TOOL_ACTION*>& aActions ) const;
 
+    /// End the KIFACEs and the background work of the local history.
+    void OnKiwayEnd();
+
     LOCAL_HISTORY& LocalHistory() { return *m_local_history; }
 
     /**

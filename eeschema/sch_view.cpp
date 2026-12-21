@@ -43,6 +43,18 @@
 #include <core/ki_assert.h>
 
 
+void ApplySchLayerOrder( KIGFX::VIEW& aView )
+{
+    for( int i = 0; i < (int) std::size( SCH_LAYER_ORDER ); ++i )
+    {
+        KI_ASSERT( SCH_LAYER_ORDER[i] < KIGFX::VIEW::VIEW_MAX_LAYERS );
+        aView.SetLayerOrder( SCH_LAYER_ORDER[i], i, false );
+    }
+
+    aView.SortOrderedLayers();
+}
+
+
 namespace KIGFX {
 
 
@@ -50,6 +62,7 @@ SCH_VIEW::SCH_VIEW( SCH_VIEW_HOST* aHost ) :
     VIEW(),
     m_host( aHost )
 {
+    ApplySchLayerOrder( *this );
 }
 
 
@@ -428,13 +441,7 @@ void SCH_VIEW::HideDrawingSheet()
 
 void SCH_VIEW::SetDefaultLayerOrder()
 {
-    for( int i = 0; (unsigned) i < sizeof( SCH_LAYER_ORDER ) / sizeof( int ); ++i )
-    {
-        int layer = SCH_LAYER_ORDER[i];
-        KI_ASSERT( layer < VIEW::VIEW_MAX_LAYERS );
-
-        SetLayerOrder( layer, i );
-    }
+    ApplySchLayerOrder( *this );
 }
 
 

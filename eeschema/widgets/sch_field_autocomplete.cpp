@@ -147,6 +147,8 @@ void SchFieldOnScintillaCharAdded( const SCH_FIELD* aField, SCINTILLA_TRICKS* aS
     {
         partial = scintilla->GetTextRange( start, pos );
 
+        aField->AppendCustomPropertyTextVars( &autocompleteTokens );
+
         SCH_SYMBOL*     symbol = dynamic_cast<SCH_SYMBOL*>( parent );
         SCH_SHEET*      sheet = dynamic_cast<SCH_SHEET*>( parent );
         SCH_LABEL_BASE* label = dynamic_cast<SCH_LABEL_BASE*>( parent );

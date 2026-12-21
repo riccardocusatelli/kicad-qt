@@ -369,7 +369,7 @@ void SIMULATOR_FRAME::UpdateTitle()
     bool                              readOnly = false;
     wxString                          title;
     std::shared_ptr<NGSPICE_SETTINGS> cfg = Prj().GetProjectFile().m_SchematicSettings->m_NgspiceSettings;
-    wxFileName                        filename = Prj().AbsolutePath( cfg->GetWorkbookFilename() );
+    wxFileName                        filename = GetWorkbookFullPath( cfg->GetWorkbookFilename() );
 
     if( filename.IsOk() && filename.FileExists() )
     {
@@ -744,6 +744,19 @@ bool SIMULATOR_FRAME::EditAnalysis()
 }
 
 
+wxString SIMULATOR_FRAME::GetWorkbookFullPath( const wxString& aFilename ) const
+{
+    const std::filesystem::path name = ToFsPath( aFilename );
+
+    if( name.is_absolute() )
+        return aFilename;
+
+    // Join literally, a picked file name may hold '$' or a leading '~'
+    // Collapse '..' lexically so a symlinked project folder cannot redirect it
+    return FromFsPath( ( ToFsPath( Prj().GetProjectPath() ) / name ).lexically_normal() );
+}
+
+
 bool SIMULATOR_FRAME::canCloseWindow( CLOSE_REQUEST& aRequest )
 {
     if( m_workbookModified )
@@ -758,8 +771,7 @@ bool SIMULATOR_FRAME::canCloseWindow( CLOSE_REQUEST& aRequest )
                 filename.SetFullName( Prj().GetProjectName() + wxT( ".wbk" ) );
         }
 
-        // Join literally, a picked file name may hold '$' or a leading '~'
-        filename = FromFsPath( ToFsPath( Prj().GetProjectPath() ) / ToFsPath( filename.GetFullPath() ) );
+        filename = GetWorkbookFullPath( filename.GetFullPath() );
 
         return HandleUnsavedChanges( this, _( "Save changes to workbook?" ),
                 [&]() -> bool

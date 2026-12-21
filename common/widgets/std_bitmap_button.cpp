@@ -76,6 +76,8 @@ STD_BITMAP_BUTTON::~STD_BITMAP_BUTTON()
 void STD_BITMAP_BUTTON::onThemeChanged( wxSysColourChangedEvent &aEvent )
 {
     Refresh();
+
+    aEvent.Skip();
 }
 
 

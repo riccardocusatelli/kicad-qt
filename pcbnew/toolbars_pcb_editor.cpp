@@ -528,10 +528,8 @@ void PCB_EDIT_FRAME::configureToolbars()
     auto pluginControlFactory =
             [this]( ACTION_TOOLBAR* aToolbar )
             {
-                bool haveApiPlugins = Pgm().GetCommonSettings()->m_Api.enable_server
-                                        && !PgmGui().GetPluginManager().GetActionsForScope( PluginActionScope() ).empty();
-
-                if( haveApiPlugins )
+                if( Pgm().GetCommonSettings()->m_Api.enable_server
+                    && !PgmGui().GetPluginManager().GetActionsForScope( PluginActionScope(), true ).empty() )
                 {
                     aToolbar->AddScaledSeparator( aToolbar->GetParent() );
                     AddApiPluginTools( aToolbar );
@@ -586,8 +584,14 @@ void PCB_EDIT_FRAME::UpdateVariantSelectionCtrl()
 
 void PCB_EDIT_FRAME::SetCurrentVariant( const wxString& aVariantName )
 {
+    const wxString previousVariant = GetBoard()->GetCurrentVariant();
+
     GetBoard()->SetCurrentVariant( aVariantName );
     UpdateVariantSelectionCtrl();
+
+    // Rules expand ${VARIANT} and ${VARIANT_DESC} at compile time
+    if( GetBoard()->GetCurrentVariant() != previousVariant )
+        recompileDesignRules();
 
     if( PCB_DRAW_PANEL_GAL* canvas = dynamic_cast<PCB_DRAW_PANEL_GAL*>( GetCanvas() ) )
     {

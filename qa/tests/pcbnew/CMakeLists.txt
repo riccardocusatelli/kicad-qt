@@ -104,6 +104,7 @@ set( QA_PCBNEW_SRCS
     test_issue25521.cpp
     test_issue25621_via_flashing_contact_layer.cpp
     test_issue25650_collinear_arc.cpp
+    test_issue26015.cpp
     test_fp_lib_load_save.cpp
     test_io_mgr.cpp
     test_ellipse_roundtrip.cpp
@@ -183,6 +184,7 @@ set( QA_PCBNEW_SRCS
     test_pns_tuning_path_through_pad.cpp
     test_pns_diff_pair_tuning_width.cpp
     test_pns_via_layer_span.cpp
+    test_pns_rule_sizes.cpp
     test_variant.cpp
     test_text_variable_resolution.cpp
     test_zone.cpp
@@ -226,9 +228,6 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_copper_sliver.cpp
     drc/test_drc_copper_thieving.cpp
     drc/test_solder_mask_bridging.cpp
-    drc/test_solder_mask_bridge_all_tracks.cpp
-    drc/test_solder_mask_track_to_pad.cpp
-    drc/test_drc_solder_mask_npth_bridge.cpp
     drc/test_drc_multi_netclasses.cpp
     drc/test_drc_skew.cpp
     drc/test_drc_component_classes.cpp
@@ -251,32 +250,20 @@ set( QA_PCBNEW_SRCS
     drc/test_drc_length_item_order.cpp
     drc/test_drc_skew_arc.cpp
     drc/test_drc_linewidth.cpp
+    drc/test_drc_text_dims.cpp
     drc/test_drc_unconnected_items_exclusion_loss.cpp
     drc/test_drc_via_dangling.cpp
     drc/test_drc_keepout_disallow.cpp
+    drc/test_drc_enclosed_by_area_layer.cpp
     drc/test_drc_netclass_literal.cpp
     drc/test_drc_issue26076.cpp
     drc/test_drc_tuning_profiles.cpp
     drc/test_drc_creepage.cpp
-    drc/test_drc_creepage_issue20480.cpp
-    drc/test_drc_creepage_issue21482.cpp
-    drc/test_drc_creepage_issue23364.cpp
-    drc/test_drc_creepage_issue23389.cpp
-    drc/test_drc_creepage_issue23576.cpp
-    drc/test_drc_creepage_issue23658.cpp
-    drc/test_drc_creepage_issue23578.cpp
-    drc/test_drc_creepage_issue24286.cpp
-    drc/test_drc_creepage_issue24523.cpp
-    drc/test_drc_creepage_issue24543.cpp
-    drc/test_drc_creepage_issue24544.cpp
-    drc/test_drc_creepage_issue24524.cpp
-    drc/test_drc_creepage_issue24597.cpp
-    drc/test_drc_creepage_issue24853.cpp
     drc/test_drc_creepage_issue24875.cpp
     drc/test_drc_creepage_issue24885.cpp
     drc/test_drc_creepage_issue25439.cpp
     drc/test_drc_creepage_issue25821.cpp
-    drc/test_drc_creepage_circle_prune.cpp
+    drc/test_drc_creepage_issue25458.cpp
     drc/test_creepage_engine_parity.cpp
     drc/test_creepage_engine_incremental.cpp
     drc/test_drc_copper_outside_board_issue14650.cpp
@@ -333,6 +320,7 @@ set( QA_PCBNEW_SRCS
     pcb_io/allegro/allegro_test_utils.cpp
     pcb_io/allegro/test_allegro_boards.cpp
     pcb_io/allegro/test_allegro_drill_spans.cpp
+    pcb_io/allegro/test_allegro_footprints.cpp
     pcb_io/allegro/test_allegro_import.cpp
     pcb_io/allegro/test_block_additional.cpp
 
@@ -361,6 +349,7 @@ set( QA_PCBNEW_SRCS
     constraints/test_constraint_ownership.cpp
     constraints/test_constraint_commit.cpp
     constraints/test_constraint_exclusions.cpp
+    constraints/test_constraint_mirror.cpp
     constraints/test_constraint_adapter.cpp
     constraints/test_constraint_serialization.cpp
     constraints/test_constraint_drag.cpp
@@ -531,7 +520,12 @@ set( PCBNEW_ZONE_TESTS
 
 # Allegro importer tests (~31s)
 set( PCBNEW_ALLEGRO_TESTS
-    "AllegroBlocks:AllegroBoards:AllegroImport:AllegroComprehensive:AllegroDrillSpans" )
+    "AllegroBlocks\
+:AllegroBoards\
+:AllegroImport\
+:AllegroComprehensive\
+:AllegroDrillSpans\
+:AllegroFootprints" )
 
 # Creepage DRC tests (~16s, heavily multi-threaded internally)
 set( PCBNEW_CREEPAGE_TESTS
@@ -628,6 +622,7 @@ set( PCBNEW_EXCLUDED_FROM_OTHER
 :!AllegroImport\
 :!AllegroComprehensive\
 :!AllegroDrillSpans\
+:!AllegroFootprints\
 :!CreepageHVvsGND\
 :!CreepageAroundSlotIssue20480\
 :!CreepagePerformanceIssue21482\

@@ -360,8 +360,7 @@ void PANEL_SETUP_RULES::OnShowMatching()
 
     if( !foundRule )
     {
-        m_errorsReport->Report( _( "Place the cursor inside a (rule ...) block to show matching "
-                                   "items." ),
+        m_errorsReport->Report( _( "Place the cursor inside a (rule ...) block to show matching items." ),
                                 RPT_SEVERITY_ACTION );
         m_errorsReport->Flush();
         return;
@@ -369,8 +368,7 @@ void PANEL_SETUP_RULES::OnShowMatching()
 
     if( targetRuleName.IsEmpty() )
     {
-        m_errorsReport->Report( _( "The rule under the cursor has no name; add a name to identify "
-                                   "it." ),
+        m_errorsReport->Report( _( "The rule under the cursor has no name; add a name to identify it." ),
                                 RPT_SEVERITY_ERROR );
         m_errorsReport->Flush();
         return;
@@ -389,8 +387,7 @@ void PANEL_SETUP_RULES::OnShowMatching()
 
     if( !targetRule )
     {
-        m_errorsReport->Report( wxString::Format( _( "Rule '%s' could not be located after "
-                                                     "parsing." ),
+        m_errorsReport->Report( wxString::Format( _( "Rule '%s' could not be located after parsing." ),
                                                   targetRuleName ),
                                 RPT_SEVERITY_ERROR );
         m_errorsReport->Flush();
@@ -423,16 +420,21 @@ void PANEL_SETUP_RULES::OnShowMatching()
         {
         case PCB_NETINFO_T:
         case PCB_GENERATOR_T:
-        case PCB_GROUP_T: continue;
-        default: matches.push_back( item ); break;
+        case PCB_GROUP_T:
+            continue;
+
+        default:
+            matches.push_back( item );
+            break;
         }
     }
 
     m_frame->FocusOnItems( matches );
 
-    m_errorsReport->Report(
-            wxString::Format( _( "Rule '%s': %zu matching item(s)." ), targetRule->m_Name, matches.size() ),
-            RPT_SEVERITY_INFO );
+    m_errorsReport->Report( wxString::Format( _( "Rule '%s': %zu matching item(s)." ),
+                                              targetRule->m_Name,
+                                              matches.size() ),
+                            RPT_SEVERITY_INFO );
     m_errorsReport->Flush();
 }
 

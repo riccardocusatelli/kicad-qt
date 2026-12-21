@@ -285,6 +285,13 @@ private:
      */
     void updateImageDataBuffer();
 
+    /**
+     * Detach #m_imageData before it changes.
+     *
+     * Copies share the encoded buffer, so changing it in place would change every copy.
+     */
+    void dropImageData() { m_imageData = wxMemoryBuffer(); }
+
     /// Use @a aImage (decoded from m_imageData, or new) and give the image a new ID.
     bool setImage( const RASTER_IMAGE& aImage );
 

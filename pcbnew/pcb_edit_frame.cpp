@@ -2467,6 +2467,9 @@ void PCB_EDIT_FRAME::recompileDesignRules()
 void PCB_EDIT_FRAME::ThemeChanged()
 {
     PCB_BASE_EDIT_FRAME::ThemeChanged();
+
+    // Toolbars reset their bitmaps after this, so restore the layer pair indicator afterwards
+    CallAfter( [this]() { PrepareLayerIndicator( true ); } );
 }
 
 

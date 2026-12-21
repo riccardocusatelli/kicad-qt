@@ -114,7 +114,7 @@ bool BITMAP_BASE::ReadImageFile( wxInputStream& aInStream )
 {
     // Store the original image data in m_imageData
     size_t dataSize = aInStream.GetLength();
-
+    dropImageData();
     m_imageData.SetBufSize( dataSize );
     aInStream.Read( m_imageData.GetData(), dataSize );
     m_imageData.SetDataLen( dataSize );
@@ -291,7 +291,7 @@ void BITMAP_BASE::Mirror( FLIP_DIRECTION aFlipDirection )
         else
             m_isMirroredX = !m_isMirroredX;
 
-        m_imageData.Clear();
+        dropImageData();
     }
 }
 
@@ -304,7 +304,7 @@ void BITMAP_BASE::Rotate( bool aRotateCCW )
         m_image = m_image.Rotate90( !aRotateCCW );
 
         m_rotation += ( aRotateCCW ? ANGLE_90 : -ANGLE_90 );
-        m_imageData.Clear();
+        dropImageData();
     }
 }
 
@@ -357,7 +357,7 @@ void BITMAP_BASE::ConvertToGreyscale()
     {
         m_image = m_image.ConvertToGreyscale();
         m_originalImage = m_originalImage.ConvertToGreyscale();
-        m_imageData.Clear();
+        dropImageData();
         m_imageId = KIID();
     }
 }
@@ -469,7 +469,7 @@ void BITMAP_BASE::InvertColors()
     {
         m_image = invertImage( m_image );
         m_originalImage = invertImage( m_originalImage );
-        m_imageData.Clear();
+        dropImageData();
         m_imageId = KIID();
     }
 }
@@ -481,7 +481,7 @@ void BITMAP_BASE::ConvertColourToAlpha( const KIGFX::COLOR4D& aColour )
     {
         m_image = colourToAlpha( m_image, aColour );
         m_originalImage = colourToAlpha( m_originalImage, aColour );
-        m_imageData.Clear();
+        dropImageData();
         m_imageId = KIID();
     }
 }
@@ -514,7 +514,7 @@ void BITMAP_BASE::updateImageDataBuffer()
         if( !m_image.Save( data, type ) )
             return;
 
-        m_imageData.Clear();
+        dropImageData();
         m_imageData.AppendData( data.data(), data.size() );
     }
 }

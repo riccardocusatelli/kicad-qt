@@ -397,7 +397,7 @@ wxString PGStringToString( const wxVariant& aVariant )
     if( aVariant.GetType() != VARIANT_TYPE_STRING )
         return wxEmptyString;
 
-    return UnescapeString( aVariant.GetString() );
+    return UnescapeString( aVariant.GetString(), CTX_QUOTED_STR );
 }
 
 

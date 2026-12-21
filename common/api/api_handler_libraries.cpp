@@ -285,17 +285,17 @@ API_HANDLER_LIBRARIES::handleReloadLibrary( const HANDLER_CONTEXT<ReloadLibrary>
     {
         for( const std::string& nickname : aCtx.Request.nickname() )
         {
-            std::optional<LIBRARY_TABLE_ROW*> row = manager.GetRow( tableType, nickname, scope );
+            std::optional<LIBRARY_TABLE_ROW*> row = manager.GetRow( tableType, wxString::FromUTF8( nickname ), scope );
 
             if( !row.has_value() )
             {
                 return makeStatus( LibraryCommandStatus::LCS_NOT_FOUND,
-                                   wxString::Format( "Library '%s' not found", nickname ) );
+                                   wxString::Format( "Library '%s' not found", wxString::FromUTF8( nickname ) ) );
             }
             else if( row.value()->Disabled() )
             {
                 return makeStatus( LibraryCommandStatus::LCS_NOT_FOUND,
-                                   wxString::Format( "Library '%s' not enabled", nickname ) );
+                                   wxString::Format( "Library '%s' not enabled", wxString::FromUTF8( nickname ) ) );
             }
 
             nicknames.emplace_back( wxString::FromUTF8( nickname ) );
@@ -524,7 +524,9 @@ bool API_HANDLER_LIBRARIES::packLibraryItem( const LIB_ID& aId, google::protobuf
     DESIGN_BLOCK_LIBRARY_ADAPTER* adapter =
             static_cast<DESIGN_BLOCK_LIBRARY_ADAPTER*>( adapterForProject( Pgm().GetSettingsManager().Prj() ) );
 
-    DESIGN_BLOCK* designBlock = adapter->LoadDesignBlock( aId.GetLibNickname(), aId.GetLibItemName() );
+    std::unique_ptr<DESIGN_BLOCK> designBlock;
+
+    designBlock.reset( adapter->LoadDesignBlock( aId.GetLibNickname(), aId.GetLibItemName() ) );
 
     if( !designBlock )
         return false;

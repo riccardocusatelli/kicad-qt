@@ -589,12 +589,6 @@ OPT_VECTOR2I SNAP_LINE_MANAGER::GetNearestSnapLinePoint( const VECTOR2I&    aCur
         return std::nullopt;
     }
 
-    const int       escapeRange = 2 * aSnapRange;
-    const EDA_ANGLE longRangeEscapeAngle( 4, DEGREES_T );
-
-    KI_LOG_TRACE( traceSnap, "  escapeRange=%d, longRangeEscapeAngle=%.1f deg",
-                escapeRange, longRangeEscapeAngle.AsDegrees() );
-
     const VECTOR2D origin( *m_snapLineOrigin );
     const VECTOR2D cursor( aCursor );
     const VECTOR2D delta = cursor - origin;
@@ -627,30 +621,6 @@ OPT_VECTOR2I SNAP_LINE_MANAGER::GetNearestSnapLinePoint( const VECTOR2I&    aCur
         if( perpDistance > aSnapRange )
         {
             KI_LOG_TRACE( traceSnap, "      perpDistance > snapRange, skipping" );
-            continue;
-        }
-
-        bool escaped = false;
-
-        if( perpDistance >= escapeRange )
-        {
-            EDA_ANGLE deltaAngle( delta );
-            EDA_ANGLE directionAngle( dirVector );
-            double    angleDiff = ( deltaAngle - directionAngle ).Normalize180().AsDegrees();
-
-            KI_LOG_TRACE( traceSnap, "      In escape range: deltaAngle=%.1f, dirAngle=%.1f, angleDiff=%.1f",
-                        deltaAngle.AsDegrees(), directionAngle.AsDegrees(), angleDiff );
-
-            if( std::abs( angleDiff ) > longRangeEscapeAngle.AsDegrees() )
-            {
-                escaped = true;
-                KI_LOG_TRACE( traceSnap, "      ESCAPED (angle diff too large)" );
-            }
-        }
-
-        if( escaped )
-        {
-            KI_LOG_TRACE( traceSnap, "      Not updating (escaped)" );
             continue;
         }
 

@@ -56,7 +56,11 @@ static bool saveAsSheetPaths( SCHEMATIC& aSchematic, SCH_SCREEN* aScreen, const 
     if( !aSrc.IsAbsolute() )
         aSrc.MakeAbsolute( aOldRoot.GetPath() );
 
-    bool internalSheet = aSrc.GetPath().StartsWith( aOldRoot.GetPath() );
+    // An absolute sheet path keeps any ".." from the file, and a bare prefix puts /p/design2 inside /p/design
+    wxFileName normSrc( aSrc );
+    normSrc.Normalize( wxPATH_NORM_DOTS );
+
+    bool internalSheet = normSrc.GetPathWithSep().StartsWith( aOldRoot.GetPathWithSep() );
 
     aDest.Clear();
 
@@ -109,11 +113,150 @@ wxArrayString GetSaveAsOverwrittenFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aSc
 }
 
 
+// Kept per parent because two parent files may hold the same sheet UUID
+static SAVE_COPY_SHEET_FILES getSaveCopySheetFileNames( SCH_SCREENS& aScreens,
+                                                        const std::unordered_map<SCH_SCREEN*, wxString>& aFilenameMap )
+{
+    SAVE_COPY_SHEET_FILES properties;
+
+    auto mapped =
+            [&]( SCH_SCREEN* aScreen )
+            {
+                auto it = aFilenameMap.find( aScreen );
+                return it == aFilenameMap.end() ? wxString() : it->second;
+            };
+
+    for( size_t i = 0; i < aScreens.GetCount(); i++ )
+    {
+        SCH_SCREEN* parent = aScreens.GetScreen( i );
+
+        if( !parent || mapped( parent ).IsEmpty() )
+            continue;
+
+        wxString parentDir = wxFileName( mapped( parent ) ).GetPath();
+
+        for( SCH_ITEM* item : parent->Items().OfType( SCH_SHEET_T ) )
+        {
+            SCH_SHEET*  sheet = static_cast<SCH_SHEET*>( item );
+            SCH_SCREEN* child = sheet->GetScreen();
+
+            // Save As keeps an absolute reference as the user wrote it, and so does the copy
+            if( !child || wxFileName( sheet->GetFileName() ).IsAbsolute() )
+                continue;
+
+            wxFileName childFn( mapped( child ) );
+
+            // Every sheet the copy writes is in the current format, and one it skips stays where it is
+            if( childFn.IsOk() )
+                childFn.SetExt( FILEEXT::KiCadSchematicFileExtension );
+            else
+                childFn.Assign( child->GetFileName() );
+
+            wxString absolute = childFn.GetFullPath();
+            wxString reference = childFn.MakeRelativeTo( parentDir ) ? childFn.GetFullPath() : absolute;
+
+            // A backslash is a legal name character on POSIX
+            if( wxFileName::GetPathSeparator() == '\\' )
+                reference.Replace( wxS( "\\" ), wxS( "/" ) );
+
+            // A mandatory field drops leading whitespace and loading expands a leading tilde
+            if( reference != reference.Strip( wxString::leading ) || reference.StartsWith( wxS( "~" ) ) )
+                reference.Prepend( wxS( "./" ) );
+
+            properties[parent][SCH_IO_KICAD_SEXPR::PropSheetFileName( sheet->m_Uuid )] = UTF8( reference );
+        }
+    }
+
+    return properties;
+}
+
+
+// Return an error naming two sources that a Save As would write to the same file
+static wxString getSaveAsCollision( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
+                                    const wxFileName& aNewRoot, bool aSaveCopy, bool aCopySubsheets,
+                                    bool aIncludeExternSheets )
+{
+    std::map<std::filesystem::path::string_type, wxString> sources;
+    wxString                                               error;
+
+    auto reserve =
+            [&]( wxFileName aTarget, const wxString& aSource )
+            {
+                // Legacy sheets are written under the new extension
+                aTarget.SetExt( FILEEXT::KiCadSchematicFileExtension );
+
+                // The writer follows symlinks, so resolve them before any ".." is squeezed out
+                const std::filesystem::path path = ToFsPath( aTarget.GetFullPath() );
+                std::error_code             ec;
+                std::filesystem::path       key = std::filesystem::weakly_canonical( path, ec );
+
+                if( ec )
+                    key = path.lexically_normal();
+
+                // Only case-insensitive paths take the wxString round trip, as native bytes may not decode
+                if( !wxFileName::IsCaseSensitive() )
+                    key = ToFsPath( FromFsPath( key ).Lower() );
+
+                auto [it, inserted] = sources.emplace( key.native(), aSource );
+
+                if( !inserted )
+                {
+                    error.Printf( _( "'%s' and '%s' would both be saved as '%s'." ), it->second, aSource,
+                                  aTarget.GetFullPath() );
+                }
+
+                return inserted;
+            };
+
+    // The editor passes only the root's folder and checks before it renames the root screen
+    wxString rootSource = aOldRoot.HasName() ? aOldRoot.GetFullPath() : aSchematic.RootScreen()->GetFileName();
+
+    if( !reserve( aNewRoot, rootSource ) )
+        return error;
+
+    for( size_t i = 0; i < aScreens.GetCount(); i++ )
+    {
+        SCH_SCREEN* screen = aScreens.GetScreen( i );
+
+        KI_CHECK2( screen, continue );
+
+        wxFileName src;
+        wxFileName dest;
+
+        if( !saveAsSheetPaths( aSchematic, screen, aOldRoot, aNewRoot, aCopySubsheets, aIncludeExternSheets, src,
+                               dest ) )
+        {
+            continue;
+        }
+
+        // A copy writes only the sheets it moves, while Save As also rewrites the ones left in place
+        if( dest.IsOk() )
+        {
+            if( !reserve( dest, src.GetFullPath() ) )
+                return error;
+        }
+        else if( !aSaveCopy && !reserve( src, src.GetFullPath() ) )
+        {
+            return error;
+        }
+    }
+
+    return wxEmptyString;
+}
+
+
 bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
                          const wxFileName& aNewRoot, bool aSaveCopy, bool aCopySubsheets, bool aIncludeExternSheets,
-                         std::unordered_map<SCH_SCREEN*, wxString>& aFilenameMap, wxString& aErrorMsg )
+                         std::unordered_map<SCH_SCREEN*, wxString>& aFilenameMap, wxString& aErrorMsg,
+                         SAVE_COPY_SHEET_FILES* aCopySheetFiles )
 {
     SCH_SCREEN* screen;
+
+    aErrorMsg = getSaveAsCollision( aSchematic, aScreens, aOldRoot, aNewRoot, aSaveCopy, aCopySubsheets,
+                                    aIncludeExternSheets );
+
+    if( !aErrorMsg.IsEmpty() )
+        return false;
 
     for( size_t i = 0; i < aScreens.GetCount(); i++ )
     {
@@ -156,6 +299,10 @@ bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxF
             screen->SetFileName( src.GetFullPath() );
         }
     }
+
+    // Capture before the normalisation below makes a cross-volume reference absolute
+    if( aSaveCopy && aCopySheetFiles )
+        *aCopySheetFiles = getSaveCopySheetFileNames( aScreens, aFilenameMap );
 
     for( SCH_SHEET_PATH& sheet : aSchematic.Hierarchy() )
     {

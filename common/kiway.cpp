@@ -576,6 +576,16 @@ void KIWAY::OnKiCadExit()
 }
 
 
+void KIWAY::OnKiwayEnd()
+{
+    KIWAY_BASE::OnKiwayEnd();
+
+    // A fast exit skips this object's destructor, and a history trim cut short loses the history
+    if( m_local_history )
+        m_local_history->StopBackgroundWork();
+}
+
+
 void KIWAY::ProjectSettingsReplaced()
 {
     // Editors cache what they resolved from the settings, such as each net's netclass

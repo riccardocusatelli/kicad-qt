@@ -34,6 +34,7 @@
 
 #include <future>
 #include <project.h>
+#include <reporter.h>
 #include <settings/common_settings.h>
 #include <thread_pool.h>
 #include <trace_helpers.h>
@@ -111,7 +112,10 @@ bool PGM_GUI::InitPgm( bool aHeadless, bool aIsUnitTest )
     GetNotificationsManager().Load();
 
     if( commonSettings->m_Api.enable_server )
-        m_plugin_manager->ReloadPlugins();
+    {
+        std::shared_ptr<REPORTER> reporter( &WXLOG_REPORTER::GetInstance(), []( REPORTER* ) {} );
+        m_plugin_manager->ReloadPlugins( std::nullopt, reporter );
+    }
 
     configureGuiToolkit( aHeadless );
 

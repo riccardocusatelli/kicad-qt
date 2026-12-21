@@ -52,6 +52,7 @@
 #include <gestfich.h>
 #include <kiplatform/app.h>
 #include <kiplatform/environment.h>
+#include <kiplatform/io.h>
 #include <kiplatform/ui.h>
 #include <kiplatform/policy.h>
 #include <build_version.h>
@@ -635,27 +636,28 @@ void KICAD_MANAGER_FRAME::CreatePCM()
     m_pcm = std::make_shared<PLUGIN_CONTENT_MANAGER>(
             [this]( int aUpdateCount )
             {
-                if( Pgm().m_Quitting )
-                    return;
-
-                m_pcmUpdateCount = aUpdateCount;
-
-                if( aUpdateCount > 0 )
-                {
-                    PgmGui().GetNotificationsManager().CreateOrUpdate(
-                            wxS( "pcm" ),
-                            _( "PCM Updates Available" ),
-                            wxString::Format( _( "%d package update(s) available" ), aUpdateCount ),
-                            wxT( "" ) );
-                }
-                else
-                {
-                    PgmGui().GetNotificationsManager().Remove( wxS( "pcm" ) );
-                }
-
+                // Runs on the update thread so the widget updates go to the UI thread
                 CallAfter(
-                        [this]()
+                        [this, aUpdateCount]()
                         {
+                            if( Pgm().m_Quitting )
+                                return;
+
+                            m_pcmUpdateCount = aUpdateCount;
+
+                            if( aUpdateCount > 0 )
+                            {
+                                Pgm().GetNotificationsManager().CreateOrUpdate(
+                                        wxS( "pcm" ),
+                                        _( "PCM Updates Available" ),
+                                        wxString::Format( _( "%d package update(s) available" ), aUpdateCount ),
+                                        wxT( "" ) );
+                            }
+                            else
+                            {
+                                Pgm().GetNotificationsManager().Remove( wxS( "pcm" ) );
+                            }
+
                             updatePcmButtonBadge();
                         } );
             });
@@ -1391,9 +1393,15 @@ void KICAD_MANAGER_FRAME::CreateNewProject( const wxFileName& aProjectFileName, 
             wxFileName destFileName( aProjectFileName );
             destFileName.SetExt( FILEEXT::ProjectFileExtension );
 
+            const wxString dest = destFileName.GetFullPath();
+
             // Without the template, the full write below creates the file from defaults
-            if( wxFileName::FileExists( srcFileName ) && !wxCopyFile( srcFileName, destFileName.GetFullPath() ) )
-                wxRemoveFile( destFileName.GetFullPath() );
+            // wxCopyFile keeps the source mode, so a read-only install would give a read-only project
+            if( wxFileName::FileExists( srcFileName )
+                && ( !wxCopyFile( srcFileName, dest ) || !KIPLATFORM::IO::MakeWriteable( dest ) ) )
+            {
+                wxRemoveFile( dest );
+            }
         }
     }
 
@@ -1498,12 +1506,12 @@ void KICAD_MANAGER_FRAME::OnCompareProjectBranches( wxCommandEvent& event )
     // libgit2 is not safe for concurrent use of one repository, so read the refs under the git
     // action lock. If a background operation holds it, fall back to HEAD.
     if( KIGIT::ACTION_LOCK lock = gitCommon->TryLockActionLocal(); lock.owns_lock() )
-        refs = KIGIT::CompareBranchRefs( repo );
+        refs = KIGIT::CompareBranchRefs( *gitCommon );
 
     if( refs.empty() )
         refs.push_back( wxS( "HEAD" ) );
 
-    DIALOG_GIT_MR_REVIEW dlg( this, gitCommon.get(), refs );
+    DIALOG_GIT_MR_REVIEW dlg( this, gitCommon, refs );
     dlg.ShowModal();
 }
 

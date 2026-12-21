@@ -147,10 +147,10 @@ void GERBVIEW_FRAME::configureToolbars()
                     m_SelLayerBox->Bind( wxEVT_UPDATE_UI,
                                          [this]( wxUpdateUIEvent& aEvent )
                                          {
-                                             if( m_SelLayerBox->GetCount() )
+                                             if( m_SelLayerBox->GetCount() && GetGbrImage( GetActiveLayer() ) )
                                              {
-                                                 if( m_SelLayerBox->GetSelection() != GetActiveLayer() )
-                                                     m_SelLayerBox->SetSelection( GetActiveLayer() );
+                                                 if( m_SelLayerBox->GetLayerSelection() != GetActiveLayer() )
+                                                     m_SelLayerBox->SetLayerSelection( GetActiveLayer() );
                                              }
                                          } );
                 }
@@ -171,6 +171,7 @@ void GERBVIEW_FRAME::configureToolbars()
                                                 wxDefaultPosition, wxDefaultSize, wxTE_READONLY );
                 }
 
+                updateTextInfo();
                 aToolbar->Add( m_TextInfo );
             };
 

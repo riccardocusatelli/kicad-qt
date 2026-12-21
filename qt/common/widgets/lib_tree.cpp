@@ -1091,6 +1091,13 @@ bool LIB_TREE::onTreeKey( QKeyEvent* aEvent )
 
     if( TOOL_INTERACTIVE* tool = m_adapter->GetContextMenuTool() )
     {
+        // Canvas delete hotkeys act on the item under the cursor, not on the tree selection
+        if( ( aEvent->key() == Qt::Key_Delete || aEvent->key() == Qt::Key_Backspace )
+            && !( aEvent->modifiers() & ~( Qt::ShiftModifier | Qt::KeypadModifier ) ) )
+        {
+            return true;
+        }
+
         if( tool->GetManager()->GetActionManager()->RunHotKey( hotkeyOf( aEvent ) ) )
             return true;
     }

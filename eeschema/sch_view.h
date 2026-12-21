@@ -81,6 +81,11 @@ static const int SCH_LAYER_ORDER[] = { LAYER_GP_OVERLAY,
                                        LAYER_NOTES_BACKGROUND,
                                        LAYER_DRAWINGSHEET };
 
+/**
+ * Stack the view's layers as the schematic canvas does.
+ */
+void ApplySchLayerOrder( KIGFX::VIEW& aView );
+
 
 /// The current sheet of a schematic editor, for the title block of the drawing sheet.
 struct SCH_CURRENT_SHEET_INFO

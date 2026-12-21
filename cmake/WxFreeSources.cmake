@@ -922,7 +922,7 @@ set( KICAD_WX_FREE_SOURCES_pcbcommon
     pcbnew/drc/drc_rule.cpp
     pcbnew/drc/drc_rule_condition.cpp
     pcbnew/drc/drc_rule_parser.cpp
-    pcbnew/drc/drc_test_provider.cpp
+    pcbnew/drc/drc_provider.cpp
     pcbnew/drill/drill_chart_model.cpp
     pcbnew/drill/drill_chart_template.cpp
     pcbnew/drill/drill_enumerator.cpp
@@ -1029,38 +1029,37 @@ set( KICAD_WX_FREE_SOURCES_pcbnew_kiface_objects
     pcbnew/drc/drc_creepage_engine.cpp
     pcbnew/drc/drc_creepage_utils.cpp
     pcbnew/drc/drc_report.cpp
-    pcbnew/drc/drc_test_provider_annular_width.cpp
-    pcbnew/drc/drc_test_provider_connection_width.cpp
-    pcbnew/drc/drc_test_provider_connectivity.cpp
-    pcbnew/drc/drc_test_provider_copper_clearance.cpp
-    pcbnew/drc/drc_test_provider_courtyard_clearance.cpp
-    pcbnew/drc/drc_test_provider_creepage.cpp
-    pcbnew/drc/drc_test_provider_diff_pair_coupling.cpp
-    pcbnew/drc/drc_test_provider_disallow.cpp
-    pcbnew/drc/drc_test_provider_edge_clearance.cpp
-    pcbnew/drc/drc_test_provider_footprint_checks.cpp
-    pcbnew/drc/drc_test_provider_hole_size.cpp
-    pcbnew/drc/drc_test_provider_hole_to_hole.cpp
-    pcbnew/drc/drc_test_provider_library_parity.cpp
-    pcbnew/drc/drc_test_provider_line_width.cpp
-    pcbnew/drc/drc_test_provider_links.cpp
-    pcbnew/drc/drc_test_provider_matched_length.cpp
-    pcbnew/drc/drc_test_provider_misc.cpp
-    pcbnew/drc/drc_test_provider_net_chain_tuning_profiles.cpp
-    pcbnew/drc/drc_test_provider_physical_clearance.cpp
-    pcbnew/drc/drc_test_provider_schematic_parity.cpp
-    pcbnew/drc/drc_test_provider_silk_clearance.cpp
-    pcbnew/drc/drc_test_provider_sliver_checker.cpp
-    pcbnew/drc/drc_test_provider_solder_mask.cpp
-    pcbnew/drc/drc_test_provider_text_dims.cpp
-    pcbnew/drc/drc_test_provider_text_mirroring.cpp
-    pcbnew/drc/drc_test_provider_track_angle.cpp
-    pcbnew/drc/drc_test_provider_track_segment_length.cpp
-    pcbnew/drc/drc_test_provider_track_width.cpp
-    pcbnew/drc/drc_test_provider_via_diameter.cpp
-    pcbnew/drc/drc_test_provider_via_stack.cpp
-    pcbnew/drc/drc_test_provider_via_stitch.cpp
-    pcbnew/drc/drc_test_provider_zone_connections.cpp
+    pcbnew/drc/drc_provider_annular_width.cpp
+    pcbnew/drc/drc_provider_connection_width.cpp
+    pcbnew/drc/drc_provider_connectivity.cpp
+    pcbnew/drc/drc_provider_copper_clearance.cpp
+    pcbnew/drc/drc_provider_courtyard_clearance.cpp
+    pcbnew/drc/drc_provider_creepage.cpp
+    pcbnew/drc/drc_provider_diff_pair_coupling.cpp
+    pcbnew/drc/drc_provider_disallow.cpp
+    pcbnew/drc/drc_provider_edge_clearance.cpp
+    pcbnew/drc/drc_provider_footprint_checks.cpp
+    pcbnew/drc/drc_provider_hole_size.cpp
+    pcbnew/drc/drc_provider_hole_to_hole.cpp
+    pcbnew/drc/drc_provider_library_parity.cpp
+    pcbnew/drc/drc_provider_line_width.cpp
+    pcbnew/drc/drc_provider_links.cpp
+    pcbnew/drc/drc_provider_matched_length.cpp
+    pcbnew/drc/drc_provider_misc.cpp
+    pcbnew/drc/drc_provider_net_chain_tuning_profiles.cpp
+    pcbnew/drc/drc_provider_physical_clearance.cpp
+    pcbnew/drc/drc_provider_schematic_parity.cpp
+    pcbnew/drc/drc_provider_silk_clearance.cpp
+    pcbnew/drc/drc_provider_sliver_checker.cpp
+    pcbnew/drc/drc_provider_solder_mask.cpp
+    pcbnew/drc/drc_provider_text_dims.cpp
+    pcbnew/drc/drc_provider_track_angle.cpp
+    pcbnew/drc/drc_provider_track_segment_length.cpp
+    pcbnew/drc/drc_provider_track_width.cpp
+    pcbnew/drc/drc_provider_via_diameter.cpp
+    pcbnew/drc/drc_provider_via_stack.cpp
+    pcbnew/drc/drc_provider_via_stitch.cpp
+    pcbnew/drc/drc_provider_zone_connections.cpp
     pcbnew/exporters/export_d356.cpp
     pcbnew/exporters/export_gencad_writer.cpp
     pcbnew/exporters/export_idf.cpp

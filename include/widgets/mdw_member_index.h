@@ -51,6 +51,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 class LIB_ID;
@@ -87,11 +88,6 @@ MdwTeamLibrary( bool aEnabled, const MDW_LIBRARY_SOURCES& aSources,
                 MDW_LIBRARY_TYPE aType, const wxString& aRowOptions, const wxString& aRowPath );
 
 
-/// True when a save into a team library copy from aSource, null without a session, stays on this machine until it
-/// is checked in. Only a logged-in source that takes no check-ins or has a lifecycle to release through says no.
-KIQT_COMMON_API bool MdwSaveNeedsCheckIn( const std::shared_ptr<MDW_SOURCE>& aSource );
-
-
 /// Warn over aParent that a save into the aType library table row aRow stays on this machine until it is checked
 /// in, when MdwSaveNeedsCheckIn holds. Shown once per session for each library. UI thread only.
 KIQT_COMMON_API void MdwWarnLocalSave( wxWindow* aParent, MDW_LIBRARY_TYPE aType, const LIBRARY_TABLE_ROW& aRow );
@@ -118,6 +114,27 @@ KIQT_COMMON_API MDW_ITEM_REF MdwMemberRef( const MDW_TEAM_LIBRARY& aBinding, con
 
 
 // MDW_MEMBER_ENTRY, MDW_LIBRARY_LISTING and MdwListedFacts: <mdw/client/mdw_listed_facts.h>
+
+
+/// One library and snapshot the member index holds, as MdwSupersededEntries weighs it
+struct KICOMMON_API MDW_INDEX_ENTRY
+{
+    wxString key;     ///< The index's key for the library and snapshot
+    wxString library; ///< The same for every snapshot of one library
+    wxString snapshot;
+    bool     listed;   ///< A listing has landed
+    bool     inFlight; ///< A listing is running
+    bool     fallback; ///< What readers of its library's snapshots not listed yet are shown
+};
+
+
+/**
+ * Keys of the entries whose snapshot no local copy names any more, as a release moving a copy leaves behind.
+ * aNamed holds each library and the snapshot a copy of it names. An entry being listed is kept, and so is a
+ * fallback while a snapshot a copy names has no listing yet.
+ */
+KICOMMON_API std::vector<wxString> MdwSupersededEntries( const std::vector<MDW_INDEX_ENTRY>&            aEntries,
+                                                         const std::set<std::pair<wxString, wxString>>& aNamed );
 
 
 /// The libraries whose listings changed since listeners last heard
@@ -189,8 +206,9 @@ private:
         wxString                             libraryId;
         wxString                             snapshot;
         bool                                 listed = false;
-        bool                                 listing = false; ///< A listing is in flight
-        bool                                 stale = false;   ///< Changed since the listing in flight began
+        bool                                 listing = false;     ///< A listing is in flight
+        bool                                 stale = false;       ///< Changed since the listing in flight began
+        bool                                 relistOnUse = false; ///< Missed a relist while no copy named it
         std::map<wxString, MDW_MEMBER_ENTRY> members;
         MDW_OP                               op;
     };
@@ -214,6 +232,7 @@ private:
     LIBRARY* library( const MDW_TEAM_LIBRARY& aBinding );
     void     forget( const wxString& aLocator, const wxString& aLibraryId );
     void     relistDirty();
+    void     evictSuperseded( const std::set<std::pair<wxString, wxString>>& aNamed );
     void     relist( LIBRARY& aLibrary );
     void     listMembers( LIBRARY& aLibrary );
     void     listLocks( const std::shared_ptr<MDW_SOURCE>& aSource );
@@ -229,6 +248,7 @@ private:
 
     std::unique_ptr<wxEvtHandler>                        m_owner; ///< Queues this index's calls; held, as kiwx has no GUI
     std::map<wxString, std::unique_ptr<LIBRARY>>         m_libraries;
+    std::map<std::pair<wxString, wxString>, wxString>    m_copySnapshots; ///< By library and local copy root
     std::map<wxString, LIBRARY*>                         m_lastListed; ///< Each library's newest listed snapshot
     std::map<wxString, std::unique_ptr<SOURCE_LOCKS>>    m_locks;      ///< By source locator
     std::map<wxString, std::weak_ptr<MDW_SOURCE>>        m_boundSources; ///< The one source of each locator's libraries

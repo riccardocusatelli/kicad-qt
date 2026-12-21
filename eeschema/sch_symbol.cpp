@@ -317,7 +317,7 @@ public:
                             const wxString& variantName ) const override
     {
         if( const ASSOCIATED_FOOTPRINT* active = activeAssociatedFootprint( symbol, sheetPath, variantName ) )
-            return wxAny( active->m_FootprintLibId.Format() );
+            return wxAny( active->m_FootprintLibId.GetUniStringLibId() );
 
         return wxAny( wxEmptyString );
     }
@@ -968,9 +968,16 @@ bool SCH_SYMBOL::Deserialize( const kiapi::schematic::types::SchematicSymbolInst
         SetSchSymbolLibraryName( UnpackLibId( aSymbol.lib_id() ).Format() );
 
     SetPassthroughMode( FromProtoEnum<SCH_SYMBOL::PASSTHROUGH_MODE>( aSymbol.passthrough() ) );
-    SetOrientationProp( FromProtoEnum<SYMBOL_ORIENTATION_PROP>( aSymbol.transform().orientation() ) );
-    SetMirrorX( aSymbol.transform().mirror_x() );
-    SetMirrorY( aSymbol.transform().mirror_y() );
+    // The mirror flags are not independent matrix bits, so applying them separately loses 180 + mirror X.
+    int orientation = FromProtoEnum<SYMBOL_ORIENTATION_PROP>( aSymbol.transform().orientation() );
+
+    if( aSymbol.transform().mirror_x() )
+        orientation |= SYM_MIRROR_X;
+
+    if( aSymbol.transform().mirror_y() )
+        orientation |= SYM_MIRROR_Y;
+
+    SetOrientation( orientation );
 
     // Generally clients should not send symbols without definitions, but if they do as an update for
     // an existing symbol, it's better to skip deserialization than delete the existing definition,
@@ -2389,6 +2396,9 @@ const wxString SCH_SYMBOL::GetValue( const SCH_SHEET_PATH* aInstance, RESOLUTION
         auto resolve =
                 [&]( const wxString& aText ) -> wxString
                 {
+                    if( aContext == RAW_VALUE )
+                        return aText;
+
                     int depth = 0;
 
                     std::function<bool( wxString* )> resolver =
@@ -3085,6 +3095,8 @@ void SCH_SYMBOL::GetContextualTextVars( wxArrayString* aVars ) const
     aVars->push_back( wxT( "REFERENCE(<pin_number>)" ) );
     aVars->push_back( wxT( "SHORT_REFERENCE(<pin_number>)" ) );
     aVars->push_back( wxT( "UNIT(<pin_number>)" ) );
+
+    AppendCustomPropertyTextVars( aVars );
 }
 
 
@@ -3414,19 +3426,16 @@ bool SCH_SYMBOL::ResolveTextVar( const SCH_SHEET_PATH* aPath, wxString* token, c
         }
         else
         {
+            for( const SCH_PIN* pin : GetPins( aPath ) )
+                pinsToSearch.push_back( pin );
+
             if( altSymbol )
             {
-                for( SCH_PIN* pin : altSymbol->GetGraphicalPins( GetUnitSelection( aPath ), ALL_BODY_STYLES ) )
-                    pinsToSearch.push_back( pin );
-
                 for( SCH_PIN* pin : altSymbol->GetGraphicalPins( ALL_UNITS, ALL_BODY_STYLES ) )
                     secondaryPinsToSearch.push_back( pin );
             }
             else
             {
-                for( const SCH_PIN* pin : GetPins( aPath ) )
-                    pinsToSearch.push_back( pin );
-
                 for( SCH_PIN* pin : GetAllLibPins() )
                     secondaryPinsToSearch.push_back( pin );
             }
@@ -3607,28 +3616,21 @@ bool SCH_SYMBOL::ResolveTextVar( const SCH_SHEET_PATH* aPath, wxString* token, c
     // The great property resolver: ${PROPERTY.My_Property}
     else if( token->StartsWith( wxS( "PROPERTY." ) ) )
     {
-        // Get the second half, convert _ to ' '
         wxString propertyName = token->AfterFirst( '.' );
-        propertyName.Replace( wxS( "_" ), wxS( " " ) );
 
-        // Check if the property manager knows this property
-        PROPERTY_MANAGER& propMgr = PROPERTY_MANAGER::Instance();
-        PROPERTY_BASE*    property = propMgr.GetProperty( TYPE_HASH( *this ), propertyName );
+        std::vector<PROPERTY_BASE*> dynamicProperties = GetDynamicProperties( aPath );
+        PROPERTY_BASE* property = FindPropertyForTextVar( TYPE_HASH( *this ), dynamicProperties, propertyName );
 
-        if( !property )
+        if( !property && propertyName.Contains( wxS( "_" ) ) )
         {
-            for( PROPERTY_BASE* candidate : GetDynamicProperties( aPath ) )
-            {
-                if( propertyName.CmpNoCase( candidate->Name() ) == 0 )
-                {
-                    property = candidate;
-                    break;
-                }
-            }
+            propertyName.Replace( wxS( "_" ), wxS( " " ) );
+            property = FindPropertyForTextVar( TYPE_HASH( *this ), dynamicProperties, propertyName );
         }
 
         if( !property || property->IsHiddenFromPropertiesManager() )
             return false;
+
+        PROPERTY_MANAGER& propMgr = PROPERTY_MANAGER::Instance();
 
         if( !propMgr.IsAvailableFor( TYPE_HASH( *this ), property, const_cast<SCH_SYMBOL*>( this ) ) )
             return false;
@@ -5405,7 +5407,9 @@ void SCH_SYMBOL::RenameVariant( const KIID_PATH& aPath, const wxString& aOldName
     SCH_SYMBOL_VARIANT variant = instance->m_Variants[aOldName];
     variant.m_Name = aNewName;
     instance->m_Variants.erase( aOldName );
-    instance->m_Variants.insert( std::make_pair( aNewName, variant ) );
+
+    // Key on the copy, aNewName may live in the erased variant
+    instance->m_Variants.emplace( variant.m_Name, variant );
 
     invalidateConnectivity();
 }

@@ -150,6 +150,7 @@ DIALOG_SHIM::DIALOG_SHIM( wxWindow* aParent, wxWindowID id, const wxString& titl
         m_qmodal_parent_activate_bound( false ),
         m_qmodal_parent_disabler( nullptr ),
         m_parentFrame( nullptr ),
+        m_centreDirection( 0 ),
         m_userPositioned( false ),
         m_userResized( false ),
         m_handlingUndoRedo( false ),
@@ -387,6 +388,17 @@ void DIALOG_SHIM::finishDialogSettings()
     // SetSizeHints fixes the minimal size of sizers in the dialog
     // (SetSizeHints calls Fit(), so no need to call it)
     GetSizer()->SetSizeHints( this );
+
+    // A base class Centre() ran before the derived class finished its layout
+    if( m_centreDirection )
+        DoCentre( m_centreDirection );
+}
+
+
+void DIALOG_SHIM::DoCentre( int aDir )
+{
+    m_centreDirection = aDir ? aDir : wxBOTH;
+    wxDialog::DoCentre( aDir );
 }
 
 
@@ -1158,6 +1170,12 @@ void DIALOG_SHIM::OptOut( wxWindow* aWindow )
 void DIALOG_SHIM::ExcludeFromControlUndoRedo( wxWindow* aWindow )
 {
     m_noControlUndoRedo.insert( aWindow );
+}
+
+
+void DIALOG_SHIM::ResetEscapeText( wxTextCtrl* aCtrl )
+{
+    m_beforeEditValues[aCtrl] = aCtrl->GetValue();
 }
 
 

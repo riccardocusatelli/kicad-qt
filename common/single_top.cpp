@@ -106,9 +106,16 @@ static struct PGM_SINGLE_TOP : public PGM_GUI
 
         if( GIT_BACKEND* backend = GetGitBackend() )
         {
-            backend->Shutdown();
-            delete backend;
-            SetGitBackend( nullptr );
+            // A worker that wakes during the rest of teardown still finds the backend
+            if( backend->Shutdown() )
+            {
+                delete backend;
+                SetGitBackend( nullptr );
+            }
+            else
+            {
+                m_git_abandoned = true;
+            }
         }
     }
 

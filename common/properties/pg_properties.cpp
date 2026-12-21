@@ -491,7 +491,7 @@ bool PGPROPERTY_STRING::StringToValue( wxVariant& aVariant, const wxString& aStr
 
 
 PGPROPERTY_BOOL::PGPROPERTY_BOOL( const wxString& aLabel, const wxString& aName, bool aValue ) :
-            wxBoolProperty( aLabel, aName, aValue )
+        wxBoolProperty( aLabel, aName, aValue )
 {
     SetEditor( PG_CHECKBOX_EDITOR::EDITOR_NAME );
 }

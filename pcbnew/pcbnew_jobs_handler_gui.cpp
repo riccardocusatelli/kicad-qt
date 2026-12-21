@@ -456,24 +456,21 @@ BOARD* PCBNEW_JOBS_HANDLER_GUI::getEditorBoard()
 }
 
 
-void PCBNEW_JOBS_HANDLER_GUI::fillAllZones( BOARD* aBoard )
+bool PCBNEW_JOBS_HANDLER_GUI::fillAllZones( BOARD* aBoard )
 {
     // The jobs work on the board open in the editor: fill it through the editor, which then
     // shows the new fills.
     PCB_EDIT_FRAME* editFrame = boardEditor();
 
     if( !editFrame )
-    {
-        PCBNEW_JOBS_HANDLER::fillAllZones( aBoard );
-        return;
-    }
+        return PCBNEW_JOBS_HANDLER::fillAllZones( aBoard );
 
     TOOL_MANAGER* toolManager = editFrame->GetToolManager();
 
     if( !toolManager->FindTool( ZONE_FILLER_TOOL_NAME ) )
         toolManager->RegisterTool( new ZONE_FILLER_TOOL );
 
-    toolManager->GetTool<ZONE_FILLER_TOOL>()->FillAllZones( nullptr, m_progressReporter, true );
+    return toolManager->GetTool<ZONE_FILLER_TOOL>()->FillAllZones( nullptr, m_progressReporter, true );
 }
 
 

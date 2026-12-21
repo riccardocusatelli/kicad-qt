@@ -377,9 +377,6 @@ protected:
 
     /// The tools that are not actions (AddTool())
     std::map<int, std::unique_ptr<wxAuiToolBarItem>> m_auiItems;
-
-    /// Selected action per group name
-    std::map<std::string, std::string> m_groupSelections;
 };
 
 /**

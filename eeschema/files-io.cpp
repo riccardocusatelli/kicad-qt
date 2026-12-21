@@ -22,6 +22,7 @@
 
 
 #include <algorithm>
+#include <map>
 #include <filesystem>
 
 #include <confirm.h>
@@ -63,6 +64,7 @@
 #include <sch_edit_frame.h>
 #include <sch_draw_panel.h>
 #include <sch_io/kicad_legacy/sch_io_kicad_legacy.h>
+#include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <sch_file_versions.h>
 #include <sch_line.h>
 #include <sch_sheet.h>
@@ -1114,7 +1116,8 @@ void SCH_EDIT_FRAME::showOutdatedFormatInfo( bool aOfferUpgrade )
 }
 
 
-bool SCH_EDIT_FRAME::saveSchematicFile( SCH_SHEET* aSheet, const wxString& aSavePath, bool isSaveAs )
+bool SCH_EDIT_FRAME::saveSchematicFile( SCH_SHEET* aSheet, const wxString& aSavePath, bool isSaveAs,
+                                        const std::map<std::string, UTF8>* aProperties )
 {
     wxString msg;
     wxFileName schematicFileName;
@@ -1180,7 +1183,7 @@ bool SCH_EDIT_FRAME::saveSchematicFile( SCH_SHEET* aSheet, const wxString& aSave
 
     try
     {
-        pi->SaveSchematicFile( schematicFileName.GetFullPath(), aSheet, &Schematic() );
+        pi->SaveSchematicFile( schematicFileName.GetFullPath(), aSheet, &Schematic(), aProperties );
         success = true;
     }
     catch( const IO_ERROR& ioe )
@@ -1206,6 +1209,49 @@ bool SCH_EDIT_FRAME::saveSchematicFile( SCH_SHEET* aSheet, const wxString& aSave
 }
 
 
+// Puts back the sheet and screen file names that Save As changed if the save stops before writing
+class SAVE_AS_NAME_ROLLBACK
+{
+public:
+    SAVE_AS_NAME_ROLLBACK( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens )
+    {
+        m_sheetNames.emplace_back( &aSchematic.Root(), aSchematic.Root().GetFileName() );
+
+        for( const SCH_SHEET_PATH& sheetPath : aSchematic.Hierarchy() )
+            m_sheetNames.emplace_back( sheetPath.Last(), sheetPath.Last()->GetFileName() );
+
+        for( size_t i = 0; i < aScreens.GetCount(); i++ )
+        {
+            if( SCH_SCREEN* screen = aScreens.GetScreen( i ) )
+                m_screenNames.emplace_back( screen, screen->GetFileName() );
+        }
+    }
+
+    ~SAVE_AS_NAME_ROLLBACK()
+    {
+        if( m_keep )
+            return;
+
+        // SCH_SHEET::SetFileName rewrites backslashes, which an API-created sheet may hold
+        for( const auto& [sheet, name] : m_sheetNames )
+        {
+            if( sheet->GetFileName() != name )
+                sheet->GetField( FIELD_T::SHEET_FILENAME )->SetText( name );
+        }
+
+        for( const auto& [screen, name] : m_screenNames )
+            screen->SetFileName( name );
+    }
+
+    void Keep() { m_keep = true; }
+
+private:
+    std::vector<std::pair<SCH_SHEET*, wxString>>  m_sheetNames;
+    std::vector<std::pair<SCH_SCREEN*, wxString>> m_screenNames;
+    bool                                          m_keep = false;
+};
+
+
 bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
 {
     wxString msg;
@@ -1225,6 +1271,11 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
     // Path to save each screen to: will be the stored filename by default, but is overwritten by
     // a Save As Copy operation.
     std::unordered_map<SCH_SCREEN*, wxString> filenameMap;
+
+    std::optional<SAVE_AS_NAME_ROLLBACK> nameRollback;
+
+    // A copy points at its own sheet files while the open schematic keeps its references
+    SAVE_COPY_SHEET_FILES copySheetFiles;
 
     auto confirmOverwrite =
             [this]( const wxArrayString& aFiles )
@@ -1311,12 +1362,24 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
             includeExternSheets = newProjectHook.GetIncludeExternSheets();
         }
 
+        msg = getSaveAsCollision( Schematic(), screens, fn, newFileName, saveCopy, copySubsheets,
+                                  includeExternSheets );
+
+        if( !msg.IsEmpty() )
+        {
+            DisplayErrorMessage( this, msg );
+            return false;
+        }
+
         // Ask before renaming any screen so a refusal leaves the schematic pointing at its own files
         wxArrayString replacedSheets = GetSaveAsOverwrittenFiles( Schematic(), screens, fn, newFileName,
                                                                   copySubsheets, includeExternSheets );
 
         if( !replacedSheets.IsEmpty() && !confirmOverwrite( replacedSheets ) )
             return false;
+
+        // The locked file and legacy overwrite checks below need the new names but can still refuse
+        nameRollback.emplace( Schematic(), screens );
 
         if( !saveCopy )
         {
@@ -1330,7 +1393,7 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
         }
 
         if( !PrepareSaveAsFiles( Schematic(), screens, fn, newFileName, saveCopy, copySubsheets, includeExternSheets,
-                                 filenameMap, msg ) )
+                                 filenameMap, msg, &copySheetFiles ) )
         {
             KICAD_MESSAGE_DIALOG dlgBadFilePath( this, msg, _( "Error" ), wxOK | wxICON_EXCLAMATION | wxCENTER );
 
@@ -1407,7 +1470,8 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
     if( !overwrittenFiles.IsEmpty() && !confirmOverwrite( overwrittenFiles ) )
         return false;
 
-    // A workspace may refuse a sheet's state, so ask before the first write rather than leave a partial save
+    std::vector<wxString> sheetPaths;
+
     for( size_t i = 0; i < screens.GetCount(); i++ )
     {
         wxFileName sheetFn = filenameMap[screens.GetScreen( i )];
@@ -1415,11 +1479,16 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
         if( sheetFn.IsOk() )
         {
             sheetFn.SetExt( FILEEXT::KiCadSchematicFileExtension );
-
-            if( !MdwConfirmSave( this, GetInfoBar(), Prj(), Prj().AbsolutePath( sheetFn.GetFullPath() ) ) )
-                return false;
+            sheetPaths.push_back( Prj().AbsolutePath( sheetFn.GetFullPath() ) );
         }
     }
+
+    // A workspace may refuse a sheet's state, so ask before the first write rather than leave a partial save
+    if( !MdwConfirmSaves( this, GetInfoBar(), Prj(), sheetPaths ) )
+        return false;
+
+    if( nameRollback )
+        nameRollback->Keep();
 
     screens.BuildClientSheetPathList();
 
@@ -1473,7 +1542,8 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
         if( !saveCopy && tmpFn.GetFullPath() != screen->GetFileName() )
             screen->AssignNewUuid();
 
-        bool savedThisSheet = saveSchematicFile( screens.GetSheet( i ), tmpFn.GetFullPath(), saveCopy );
+        bool savedThisSheet = saveSchematicFile( screens.GetSheet( i ), tmpFn.GetFullPath(), saveCopy,
+                                                 &copySheetFiles[screen] );
 
         if( savedThisSheet )
         {

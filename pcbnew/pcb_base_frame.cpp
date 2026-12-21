@@ -1018,6 +1018,7 @@ void PCB_BASE_FRAME::OnModify()
 void PCB_BASE_FRAME::rebuildConnectivity()
 {
     GetBoard()->BuildConnectivity();
+    GetBoard()->OnRatsnestChanged();
     GetToolManager()->PostEvent( EVENTS::ConnectivityChangedEvent );
     GetCanvas()->RedrawRatsnest();
 }

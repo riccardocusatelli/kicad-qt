@@ -78,7 +78,6 @@ SCH_DRAW_PANEL::SCH_DRAW_PANEL( TOOLKIT_WINDOW_ARG aParentWindow, wxWindowID aWi
     auto settings = m_painter->GetSettings();
     m_gal->SetClearColor( settings->GetBackgroundColor() );
 
-    setDefaultLayerOrder();
     setDefaultLayerDeps();
 
     GetView()->UpdateAllLayersOrder();
@@ -114,12 +113,6 @@ void SCH_DRAW_PANEL::DisplaySheet( SCH_SCREEN *aScreen )
         GetView()->DisplaySheet( aScreen );
     else
         GetView()->Cleanup();
-}
-
-
-void SCH_DRAW_PANEL::setDefaultLayerOrder()
-{
-    GetView()->SetDefaultLayerOrder();
 }
 
 

@@ -320,11 +320,18 @@ void PGM_KICAD::OnPgmExit()
 
     Destroy();
 
-    if( GetGitBackend() )
+    if( GIT_BACKEND* backend = GetGitBackend() )
     {
-        GetGitBackend()->Shutdown();
-        delete GetGitBackend();
-        SetGitBackend( nullptr );
+        // A worker that wakes during the rest of teardown still finds the backend
+        if( backend->Shutdown() )
+        {
+            delete backend;
+            SetGitBackend( nullptr );
+        }
+        else
+        {
+            m_git_abandoned = true;
+        }
     }
 }
 

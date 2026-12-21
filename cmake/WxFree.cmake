@@ -193,6 +193,7 @@ function( kicad_wx_free_restrict_targets )
         kiwx
         kicore_rt
         kiapi
+        kimdwproto          # the protocol of MDW
         kiplatform_core
         kinng               # the API client of kicommon_model (nng)
         kimath

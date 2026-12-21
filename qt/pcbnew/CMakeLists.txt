@@ -57,7 +57,7 @@ set( KIQT_PCBNEW_GUI_SRCS
     convert_shape_list_to_polygon.cpp
     cross-probing.cpp
     drc/drc_interactive_courtyard_clearance.cpp
-    drc/drc_test_provider.cpp
+    drc/drc_provider.cpp
     drc/rule_editor/drc_re_abs_length_two_overlay_panel.cpp
     drc/rule_editor/drc_re_allowed_orientation_overlay_panel.cpp
     drc/rule_editor/drc_re_bitmap_overlay_panel.cpp

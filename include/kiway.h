@@ -228,6 +228,9 @@ public:
     /**
      * Return the LOCAL_HISTORY associated with this KIWAY.
      */
+    /// End the KIFACEs and the background work of the local history.
+    void OnKiwayEnd();
+
     LOCAL_HISTORY& LocalHistory() { return *m_local_history; }
 
     /**

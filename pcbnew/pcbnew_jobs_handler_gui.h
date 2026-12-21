@@ -38,7 +38,7 @@ public:
 protected:
     BOARD* getEditorBoard() override;
     bool   getEditorNetlist( std::string& aNetlist ) override;
-    void   fillAllZones( BOARD* aBoard ) override;
+    bool   fillAllZones( BOARD* aBoard ) override;
 
     std::unique_ptr<BOARD_COMMIT> makeCommit( BOARD* aBoard ) override;
 

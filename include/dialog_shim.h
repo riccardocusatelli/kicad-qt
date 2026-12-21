@@ -43,6 +43,7 @@ class wxSpinDoubleEvent;
 class wxStyledTextEvent;
 class wxPropertyGridEvent;
 class wxDataViewEvent;
+class wxTextCtrl;
 
 
 /**
@@ -192,6 +193,11 @@ public:
     void ExcludeFromControlUndoRedo( wxWindow* aWindow );
 
     /**
+     * Make aCtrl's current text the one Escape restores, so the text it held when it took focus cannot come back.
+     */
+    void ResetEscapeText( wxTextCtrl* aCtrl );
+
+    /**
      * Register a UNIT_BINDER so that it can handle units in control-state save/restore
      *
      * @param aUnitBinder
@@ -243,6 +249,8 @@ protected:
      * wxInitDialogEvent handler.
      */
     void finishDialogSettings();
+
+    void DoCentre( int aDir ) override;
 
     /**
      * Constrain the dialog's minimum size, size and position to the work area of the display
@@ -413,6 +421,7 @@ protected:
 
     // The size asked by the caller, used the first time the dialog is created
     wxSize                 m_initialSize;
+    int                    m_centreDirection;   ///< Last Centre() request, 0 if none
     bool                   m_userPositioned;
     bool                   m_userResized;
 

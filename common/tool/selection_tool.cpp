@@ -39,7 +39,8 @@ SELECTION_TOOL::SELECTION_TOOL( const std::string& aName ) :
     m_drag_additive( false ),
     m_drag_subtractive( false ),
     m_canceledMenu( false ),
-    m_disambiguateTimer( [this]() { onDisambiguationExpire(); } )
+    m_disambiguateTimer( [this]() { onDisambiguationExpire(); } ),
+    m_selectionMode( SELECTION_MODE::INSIDE_RECTANGLE )
 {
 }
 

@@ -1376,8 +1376,10 @@ void SYMBOL_EDIT_FRAME::DeleteSymbolFromLibrary()
             KICAD_MESSAGE_DIALOG dlg( this, msg, _( "Warning" ), wxYES_NO | wxICON_WARNING | wxCENTER );
             dlg.SetExtendedMessage( wxT( " " ) );
             dlg.SetYesNoLabels( _( "Delete All Listed Symbols" ), _( "Cancel" ) );
+            dlg.SetEscapeId( wxID_NO );
 
-            if( dlg.ShowModal() == wxID_NO )
+            // Escape and the close button return wxID_CANCEL on GTK
+            if( dlg.ShowModal() != wxID_YES )
                 continue;
         }
 
@@ -1827,7 +1829,8 @@ bool SYMBOL_EDIT_FRAME::saveLibrary( const wxString& aLibrary, SAVE_LIBRARY_AS a
             // A packed save onto the library's own file is just a save
             bool self = !newUnpackedLibrary && row->Nickname() == aLibrary;
 
-            if( self || !MdwTeamLibrary( MDW_LIBRARY_TYPE::SYMBOL, *row ) )
+            // By its marker, since its copy may be unreadable or its source offline
+            if( self || MDW_LIBRARY_SOURCES::MarkerOf( row->Options() ).IsEmpty() )
                 continue;
 
             wxString uri = LIBRARY_MANAGER::GetFullURI( row, true );

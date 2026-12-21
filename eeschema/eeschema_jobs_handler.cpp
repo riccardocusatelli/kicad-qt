@@ -336,7 +336,7 @@ int EESCHEMA_JOBS_HANDLER::JobExportPlot( JOB* aJob )
     defaultFn.SetExt( GetDefaultPlotExtension( format ) );
 
     if( !aPlotJob->GetOutputPathIsDirectory() && aPlotJob->GetConfiguredOutputPath().IsEmpty() )
-        aPlotJob->SetConfiguredOutputPath( defaultFn.GetFullName() );
+        aPlotJob->SetWorkingOutputPath( defaultFn.GetFullName() );
 
     wxString outPath = aPlotJob->GetFullOutputPath( &sch->Project() );
 
@@ -510,7 +510,7 @@ int EESCHEMA_JOBS_HANDLER::JobExportNetlist( JOB* aJob )
     defaultFn.SetExt( fileExt );
 
     if( aNetJob->GetConfiguredOutputPath().IsEmpty() )
-        aNetJob->SetConfiguredOutputPath( defaultFn.GetFullName() );
+        aNetJob->SetWorkingOutputPath( defaultFn.GetFullName() );
 
     wxString outPath = JOB::AppendDefaultFileName( aNetJob->GetFullOutputPath( &sch->Project() ),
                                                    defaultFn.GetFullName() );
@@ -792,6 +792,7 @@ int EESCHEMA_JOBS_HANDLER::JobExportBom( JOB* aJob )
         preset.filterScope = aBomJob->m_filterScope;
         preset.groupSymbols = aBomJob->m_groupSymbols;
         preset.excludeDNP = aBomJob->m_excludeDNP;
+        preset.includeExcludedFromBOM = aBomJob->m_includeExcludedFromBOM;
     }
 
     BOM_FMT_PRESET fmt;
@@ -844,11 +845,12 @@ int EESCHEMA_JOBS_HANDLER::JobExportBom( JOB* aJob )
     wxFileName defaultFn = sch->GetFileName();
     defaultFn.SetExt( FILEEXT::CsvFileExtension );
 
-    if( aBomJob->GetConfiguredOutputPath().IsEmpty() )
-        aBomJob->SetConfiguredOutputPath( defaultFn.GetFullName() );
+    wxString outputTemplate = aBomJob->GetConfiguredOutputPath();
 
-    wxString configuredPath = aBomJob->GetConfiguredOutputPath();
-    bool     hasVariantPlaceholder = configuredPath.Contains( wxS( "${VARIANT}" ) );
+    if( outputTemplate.IsEmpty() )
+        outputTemplate = defaultFn.GetFullName();
+
+    bool hasVariantPlaceholder = outputTemplate.Contains( wxS( "${VARIANT}" ) );
 
     // Determine which variants to process
     std::vector<wxString> variantsToProcess;
@@ -870,21 +872,12 @@ int EESCHEMA_JOBS_HANDLER::JobExportBom( JOB* aJob )
         dataModel.UpdateReferences( dataModel.GetReferenceList() );
         dataModel.ApplyBomPreset( preset );
 
-        wxString outPath;
+        wxString outPath = outputTemplate;
 
         if( hasVariantPlaceholder )
-        {
-            wxString variantPath = configuredPath;
-            variantPath.Replace( wxS( "${VARIANT}" ), variantName );
-            aBomJob->SetConfiguredOutputPath( variantPath );
-            outPath = aBomJob->GetFullOutputPath( &sch->Project() );
-            aBomJob->SetConfiguredOutputPath( configuredPath );
-        }
-        else
-        {
-            outPath = aBomJob->GetFullOutputPath( &sch->Project() );
-        }
+            outPath.Replace( wxS( "${VARIANT}" ), variantName );
 
+        outPath = aBomJob->ResolveOutputPath( outPath, aBomJob->GetOutputPathIsDirectory(), &sch->Project() );
         outPath = JOB::AppendDefaultFileName( outPath, defaultFn.GetFullName() );
 
         if( !PATHS::EnsurePathExists( outPath, true ) )
@@ -963,7 +956,7 @@ int EESCHEMA_JOBS_HANDLER::JobExportPythonBom( JOB* aJob )
     defaultFn.SetExt( FILEEXT::XmlFileExtension );
 
     if( aNetJob->GetConfiguredOutputPath().IsEmpty() )
-        aNetJob->SetConfiguredOutputPath( defaultFn.GetFullName() );
+        aNetJob->SetWorkingOutputPath( defaultFn.GetFullName() );
 
     wxString outPath = JOB::AppendDefaultFileName( aNetJob->GetFullOutputPath( &sch->Project() ),
                                                    defaultFn.GetFullName() );
@@ -2550,11 +2543,12 @@ int EESCHEMA_JOBS_HANDLER::JobImport( JOB* aJob )
         std::unordered_map<SCH_SCREEN*, wxString> filenameMap;
         filenameMap[schematic->RootScreen()] = outputFn.GetFullPath();
 
-        wxString errorMsg;
+        wxString              errorMsg;
+        SAVE_COPY_SHEET_FILES sheetFiles;
 
         if( !PrepareSaveAsFiles( *schematic, screens, inputFn, outputFn, /*aSaveCopy*/ true,
                                  /*aCopySubsheets*/ true, /*aIncludeExternSheets*/ true,
-                                 filenameMap, errorMsg ) )
+                                 filenameMap, errorMsg, &sheetFiles ) )
         {
             m_reporter->Report( errorMsg + wxS( "\n" ), RPT_SEVERITY_ERROR );
             return CLI::EXIT_CODES::ERR_UNKNOWN;
@@ -2575,7 +2569,7 @@ int EESCHEMA_JOBS_HANDLER::JobImport( JOB* aJob )
             wxFileName fn( path );
             fn.SetExt( FILEEXT::KiCadSchematicFileExtension );
 
-            kicadPi->SaveSchematicFile( fn.GetFullPath(), screens.GetSheet( i ), schematic.get() );
+            kicadPi->SaveSchematicFile( fn.GetFullPath(), screens.GetSheet( i ), schematic.get(), &sheetFiles[screen] );
             sheetCount++;
 
             auto symbols = screen->Items().OfType( SCH_SYMBOL_T );
@@ -3117,6 +3111,8 @@ int EESCHEMA_JOBS_HANDLER::OpenDiffDialog( KICAD_DIFF::DOC_KIND aKind, const wxS
         const KICAD_DIFF::DOCUMENT_DIFF&   result = sides.diff;
         const KICAD_DIFF::DIFF_COLOR_THEME theme;
 
+        const KICAD_DIFF::CHANGE_COLORS colors = KICAD_DIFF::BuildChangeColors( result, theme );
+
         // A deleted item exists only in the reference schematic, so the comparison-side context cannot
         // draw it. Keyed by sheet path, or removing one instance of a shared sheet ghosts the others.
         std::map<KIID_PATH, std::set<KIID>> removedBySheet;
@@ -3131,54 +3127,55 @@ int EESCHEMA_JOBS_HANDLER::OpenDiffDialog( KICAD_DIFF::DOC_KIND aKind, const wxS
             }
         }
 
-        DIALOG_KICAD_DIFF dlg( parent, labelA, labelB, result,
-                               KICAD_DIFF::ExtractSchematicGeometry( *schA, theme.reference ),
-                               KICAD_DIFF::ExtractSchematicGeometry( *schB, theme.comparison ),
-                               [schA, schB, removedBySheet, color = theme.reference]( WIDGET_DIFF_CANVAS& aCanvas,
-                                                                                      const KIID_PATH&    aSheetPath )
-                               {
-                                   SCH_SCREEN* compScreen = schB ? schB->RootScreen() : nullptr;
+        DIALOG_KICAD_DIFF dlg(
+                parent, labelA, labelB, result, KICAD_DIFF::ExtractSchematicGeometry( *schA, theme.reference ),
+                KICAD_DIFF::ExtractSchematicGeometry( *schB, theme.comparison ),
+                [schA, schB, removedBySheet, color = theme.reference, colors]( WIDGET_DIFF_CANVAS& aCanvas,
+                                                                               const KIID_PATH&    aSheetPath )
+                {
+                    KIID_PATH sheetPath = aSheetPath;
 
-                                   if( !aSheetPath.empty() && schB )
-                                   {
-                                       if( auto sp = schB->Hierarchy().GetSheetPathByKIIDPath( aSheetPath, true ) )
-                                           compScreen = sp->LastScreen();
-                                   }
+                    if( sheetPath.empty() && schA )
+                    {
+                        if( SCH_SHEET* top = schA->GetTopLevelSheet() )
+                            sheetPath.push_back( top->m_Uuid );
+                    }
 
-                                   SCH_SCREEN* refScreen = schA ? schA->RootScreen() : nullptr;
+                    SCH_SCREEN* compScreen = schB ? schB->RootScreen() : nullptr;
 
-                                   if( !aSheetPath.empty() && schA )
-                                   {
-                                       if( auto sp = schA->Hierarchy().GetSheetPathByKIIDPath( aSheetPath, true ) )
-                                           refScreen = sp->LastScreen();
-                                   }
+                    if( !sheetPath.empty() && schB )
+                    {
+                        if( auto sp = schB->Hierarchy().GetSheetPathByKIIDPath( sheetPath, true ) )
+                            compScreen = sp->LastScreen();
+                    }
 
-                                   std::vector<KIGFX::VIEW_ITEM*> deletedItems;
-                                   auto                           removedHere = removedBySheet.find( aSheetPath );
+                    SCH_SCREEN* refScreen = schA ? schA->RootScreen() : nullptr;
 
-                                   // The initial display passes an empty path for the root
-                                   // sheet, which the change ids name by uuid.
-                                   if( removedHere == removedBySheet.end() && aSheetPath.empty() && schA )
-                                   {
-                                       KIID_PATH rootPath;
-                                       rootPath.push_back( schA->Root().m_Uuid );
-                                       removedHere = removedBySheet.find( rootPath );
-                                   }
+                    if( !sheetPath.empty() && schA )
+                    {
+                        if( auto sp = schA->Hierarchy().GetSheetPathByKIIDPath( sheetPath, true ) )
+                            refScreen = sp->LastScreen();
+                    }
 
-                                   if( refScreen && removedHere != removedBySheet.end() )
-                                   {
-                                       for( SCH_ITEM* item : refScreen->Items() )
-                                       {
-                                           if( removedHere->second.count( item->m_Uuid ) )
-                                               deletedItems.push_back( item );
-                                       }
-                                   }
+                    std::vector<KIGFX::VIEW_ITEM*> deletedItems;
+                    auto                           removedHere = removedBySheet.find( sheetPath );
 
-                                   // Drawing the reference too would overlay the old and new
-                                   // versions of a moved item, so only its deleted items are used.
-                                   KICAD_DIFF::ConfigureSchDiffCanvasContext( aCanvas, nullptr, schB, color, {},
-                                                                              deletedItems, {}, nullptr, compScreen );
-                               } );
+                    if( refScreen && removedHere != removedBySheet.end() )
+                    {
+                        for( SCH_ITEM* item : refScreen->Items() )
+                        {
+                            if( removedHere->second.count( item->m_Uuid ) )
+                                deletedItems.push_back( item );
+                        }
+                    }
+
+                    aCanvas.SetSheetPath( sheetPath );
+
+                    // Drawing the reference too would overlay the old and new
+                    // versions of a moved item, so only its deleted items are used.
+                    KICAD_DIFF::ConfigureSchDiffCanvasContext( aCanvas, nullptr, schB, color, colors.comparison,
+                                                               deletedItems, colors.categories, nullptr, compScreen );
+                } );
 
         progress.reset();
         dlg.ShowModal();

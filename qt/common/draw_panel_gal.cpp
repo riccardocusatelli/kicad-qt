@@ -485,6 +485,46 @@ void EDA_DRAW_PANEL_GAL::resizeEvent( QResizeEvent* aEvent )
 }
 
 
+EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::PreferredCanvasType()
+{
+    GAL_TYPE canvasType = GAL_TYPE_OPENGL;
+
+    if( COMMON_SETTINGS* cfg = Pgm().GetCommonSettings() )
+        canvasType = ResolveStoredCanvasType( cfg->m_Graphics.canvas_type );
+
+    wxString envCanvasType;
+
+    if( wxGetEnv( "KICAD_SOFTWARE_RENDERING", &envCanvasType ) )
+    {
+        if( envCanvasType.CmpNoCase( "1" ) == 0 || envCanvasType.CmpNoCase( "true" ) == 0
+            || envCanvasType.CmpNoCase( "yes" ) == 0 )
+        {
+            // Force software rendering if the environment variable is set
+            canvasType = GAL_TYPE_CAIRO;
+        }
+    }
+
+    return canvasType;
+}
+
+
+EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::PreferredCanvasType( QWidget* aWindow )
+{
+    for( QWidget* window = aWindow; window; window = window->parentWidget() )
+    {
+        if( EDA_DRAW_FRAME* frame = dynamic_cast<EDA_DRAW_FRAME*>( window ) )
+        {
+            if( EDA_DRAW_PANEL_GAL* canvas = frame->GetCanvas() )
+                return canvas->GetBackend();
+
+            break;
+        }
+    }
+
+    return PreferredCanvasType();
+}
+
+
 EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::ResolveStoredCanvasType( int aStoredCanvasType )
 {
     if( aStoredCanvasType == GAL_TYPE_CAIRO )

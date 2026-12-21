@@ -98,6 +98,14 @@ public:
      */
     static GAL_TYPE ResolveStoredCanvasType( int aStoredCanvasType );
 
+    /// The canvas type the user asked for: the stored setting with the KICAD_SOFTWARE_RENDERING
+    /// override applied.
+    static GAL_TYPE PreferredCanvasType();
+
+    /// The canvas type of a panel under @a aWindow: the one of the editor that holds it, if any,
+    /// otherwise PreferredCanvasType().
+    static GAL_TYPE PreferredCanvasType( QWidget* aWindow );
+
     /// True for a canvas drawn on the GPU, which keeps cached layers between frames.
     static bool IsAccelerated( GAL_TYPE aCanvasType )
     {

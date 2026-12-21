@@ -222,9 +222,9 @@ void PCBNEW_JOBS_HANDLER::ClearCachedBoard()
 }
 
 
-void PCBNEW_JOBS_HANDLER::fillAllZones( BOARD* aBoard )
+bool PCBNEW_JOBS_HANDLER::fillAllZones( BOARD* aBoard )
 {
-    FillAllBoardZones( aBoard, m_progressReporter );
+    return FillAllBoardZones( aBoard, m_progressReporter );
 }
 
 
@@ -639,6 +639,7 @@ int PCBNEW_JOBS_HANDLER::JobExportBom( JOB* aJob )
         preset.filterScope = aBomJob->m_filterScope;
         preset.groupSymbols = aBomJob->m_groupSymbols;
         preset.excludeDNP = aBomJob->m_excludeDNP;
+        preset.includeExcludedFromBOM = aBomJob->m_includeExcludedFromBOM;
     }
 
     BOM_FMT_PRESET fmt;
@@ -688,17 +689,18 @@ int PCBNEW_JOBS_HANDLER::JobExportBom( JOB* aJob )
         fmt.includeByteOrderMark = aBomJob->m_includeByteOrderMark;
     }
 
-    if( aBomJob->GetConfiguredOutputPath().IsEmpty() )
+    wxString outputTemplate = aBomJob->GetConfiguredOutputPath();
+
+    if( outputTemplate.IsEmpty() )
     {
         wxFileName fn = board->GetFileName();
         fn.SetName( fn.GetName() );
         fn.SetExt( FILEEXT::CsvFileExtension );
 
-        aBomJob->SetConfiguredOutputPath( fn.GetFullName() );
+        outputTemplate = fn.GetFullName();
     }
 
-    wxString configuredPath = aBomJob->GetConfiguredOutputPath();
-    bool     hasVariantPlaceholder = configuredPath.Contains( wxS( "${VARIANT}" ) );
+    bool hasVariantPlaceholder = outputTemplate.Contains( wxS( "${VARIANT}" ) );
 
     // Determine which variants to process
     std::vector<wxString> variantsToProcess;
@@ -720,19 +722,12 @@ int PCBNEW_JOBS_HANDLER::JobExportBom( JOB* aJob )
         dataModel.UpdateReferences( dataModel.GetReferenceList() );
         dataModel.ApplyBomPreset( preset );
 
-        wxString outPath;
+        wxString outPath = outputTemplate;
 
         if( hasVariantPlaceholder )
-        {
-            wxString variantPath = ExpandVariantOutputPath( configuredPath, variantName );
-            aBomJob->SetConfiguredOutputPath( variantPath );
-            outPath = aBomJob->GetFullOutputPath( board->GetProject() );
-            aBomJob->SetConfiguredOutputPath( configuredPath );
-        }
-        else
-        {
-            outPath = aBomJob->GetFullOutputPath( board->GetProject() );
-        }
+            outPath = ExpandVariantOutputPath( outPath, variantName );
+
+        outPath = aBomJob->ResolveOutputPath( outPath, aBomJob->GetOutputPathIsDirectory(), board->GetProject() );
 
         if( !PATHS::EnsurePathExists( outPath, true ) )
         {
@@ -1164,11 +1159,11 @@ int PCBNEW_JOBS_HANDLER::JobExportRender( JOB* aJob )
 }
 
 
-bool PCBNEW_JOBS_HANDLER::preparePlotLayers( JOB_EXPORT_PCB_PLOT* aJob, BOARD* aBoard,
-                                             LSEQ& aLayersToPlot )
+int PCBNEW_JOBS_HANDLER::preparePlotLayers( JOB_EXPORT_PCB_PLOT* aJob, BOARD* aBoard,
+                                            LSEQ& aLayersToPlot )
 {
-    if( aJob->m_checkZonesBeforePlot )
-        fillAllZones( aBoard );
+    if( aJob->m_checkZonesBeforePlot && !fillAllZones( aBoard ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     if( aJob->m_argLayers )
         aJob->m_plotLayerSequence = convertLayerArg( aJob->m_argLayers.value(), aBoard );
@@ -1181,10 +1176,10 @@ bool PCBNEW_JOBS_HANDLER::preparePlotLayers( JOB_EXPORT_PCB_PLOT* aJob, BOARD* a
     if( aLayersToPlot.empty() )
     {
         m_reporter->Report( _( "At least one layer must be specified\n" ), RPT_SEVERITY_ERROR );
-        return false;
+        return CLI::EXIT_CODES::ERR_ARGS;
     }
 
-    return true;
+    return CLI::EXIT_CODES::OK;
 }
 
 
@@ -1267,8 +1262,8 @@ int PCBNEW_JOBS_HANDLER::JobExportSvg( JOB* aJob )
 
     LSEQ layersToPlot;
 
-    if( !preparePlotLayers( aSvgJob, brd, layersToPlot ) )
-        return CLI::EXIT_CODES::ERR_ARGS;
+    if( int rc = preparePlotLayers( aSvgJob, brd, layersToPlot ); rc != CLI::EXIT_CODES::OK )
+        return rc;
 
     PCB_PLOT_PARAMS plotOpts;
     PCB_PLOTTER::PlotJobToPlotOpts( plotOpts, aSvgJob, *m_reporter );
@@ -1297,8 +1292,8 @@ int PCBNEW_JOBS_HANDLER::JobExportDxf( JOB* aJob )
 
     LSEQ layersToPlot;
 
-    if( !preparePlotLayers( aDxfJob, brd, layersToPlot ) )
-        return CLI::EXIT_CODES::ERR_ARGS;
+    if( int rc = preparePlotLayers( aDxfJob, brd, layersToPlot ); rc != CLI::EXIT_CODES::OK )
+        return rc;
 
     const bool isSingle = aDxfJob->m_genMode == JOB_EXPORT_PCB_DXF::GEN_MODE::SINGLE;
     const bool useVarOverrides = isSingle;
@@ -1338,8 +1333,8 @@ int PCBNEW_JOBS_HANDLER::JobExportPdf( JOB* aJob )
 
     LSEQ layersToPlot;
 
-    if( !preparePlotLayers( pdfJob, brd, layersToPlot ) )
-        return CLI::EXIT_CODES::ERR_ARGS;
+    if( int rc = preparePlotLayers( pdfJob, brd, layersToPlot ); rc != CLI::EXIT_CODES::OK )
+        return rc;
 
     bool outputIsSingle = pdfJob->m_pdfSingle;
     bool useVarOverrides = outputIsSingle;
@@ -1389,8 +1384,8 @@ int PCBNEW_JOBS_HANDLER::JobExportPng( JOB* aJob )
 
     LSEQ layersToPlot;
 
-    if( !preparePlotLayers( pngJob, brd, layersToPlot ) )
-        return CLI::EXIT_CODES::ERR_ARGS;
+    if( int rc = preparePlotLayers( pngJob, brd, layersToPlot ); rc != CLI::EXIT_CODES::OK )
+        return rc;
 
     bool isSingle = pngJob->m_genMode == JOB_EXPORT_PCB_PNG::GEN_MODE::SINGLE;
     bool useVarOverrides = isSingle;
@@ -1430,8 +1425,8 @@ int PCBNEW_JOBS_HANDLER::JobExportPs( JOB* aJob )
 
     LSEQ layersToPlot;
 
-    if( !preparePlotLayers( psJob, brd, layersToPlot ) )
-        return CLI::EXIT_CODES::ERR_ARGS;
+    if( int rc = preparePlotLayers( psJob, brd, layersToPlot ); rc != CLI::EXIT_CODES::OK )
+        return rc;
 
     bool isSingle = psJob->m_genMode == JOB_EXPORT_PCB_PS::GEN_MODE::SINGLE;
     bool useVarOverrides = isSingle;
@@ -1478,27 +1473,18 @@ int PCBNEW_JOBS_HANDLER::JobExportGerbers( JOB* aJob )
     }
 
 
-    if( aGerberJob->m_checkZonesBeforePlot )
-    {
-        fillAllZones( brd );
-    }
+    if( aGerberJob->m_checkZonesBeforePlot && !fillAllZones( brd ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     bool hasLayerListSpecified = false; // will be true if the user layer list is not empty
 
-    if( aGerberJob->m_argLayers )
+    if( aGerberJob->m_argLayers && !aGerberJob->m_argLayers.value().empty() )
     {
-        if( !aGerberJob->m_argLayers.value().empty() )
-        {
-            aGerberJob->m_plotLayerSequence = convertLayerArg( aGerberJob->m_argLayers.value(), brd );
-            hasLayerListSpecified = true;
-        }
-        else
-        {
-            aGerberJob->m_plotLayerSequence = LSET::AllLayersMask().SeqStackupForPlotting();
-        }
+        aGerberJob->m_plotLayerSequence = convertLayerArg( aGerberJob->m_argLayers.value(), brd );
+        hasLayerListSpecified = true;
     }
 
-    if( aGerberJob->m_argCommonLayers )
+    if( aGerberJob->m_argCommonLayers && !aGerberJob->m_argCommonLayers.value().empty() )
         aGerberJob->m_plotOnAllLayersSequence = convertLayerArg( aGerberJob->m_argCommonLayers.value(), brd );
 
     PCB_PLOT_PARAMS       boardPlotOptions = brd->GetPlotOptions();
@@ -1932,20 +1918,13 @@ int PCBNEW_JOBS_HANDLER::JobExportGerber( JOB* aJob )
 
     bool hasLayerListSpecified = false; // will be true if the user layer list is not empty
 
-    if( aGerberJob->m_argLayers )
+    if( aGerberJob->m_argLayers && !aGerberJob->m_argLayers.value().empty() )
     {
-        if( !aGerberJob->m_argLayers.value().empty() )
-        {
-            aGerberJob->m_plotLayerSequence = convertLayerArg( aGerberJob->m_argLayers.value(), brd );
-            hasLayerListSpecified = true;
-        }
-        else
-        {
-            aGerberJob->m_plotLayerSequence = LSET::AllLayersMask().SeqStackupForPlotting();
-        }
+        aGerberJob->m_plotLayerSequence = convertLayerArg( aGerberJob->m_argLayers.value(), brd );
+        hasLayerListSpecified = true;
     }
 
-    if( aGerberJob->m_argCommonLayers )
+    if( aGerberJob->m_argCommonLayers && !aGerberJob->m_argCommonLayers.value().empty() )
         aGerberJob->m_plotOnAllLayersSequence = convertLayerArg( aGerberJob->m_argCommonLayers.value(), brd );
 
     if( aGerberJob->m_plotLayerSequence.empty() && !hasLayerListSpecified && aGerberJob->m_plotAllCopperLayers )
@@ -1968,10 +1947,8 @@ int PCBNEW_JOBS_HANDLER::JobExportGerber( JOB* aJob )
 
     wxString outPath = resolveJobOutputPath( aJob, brd, &aGerberJob->m_drawingSheet );
 
-    if( aGerberJob->m_checkZonesBeforePlot )
-    {
-        fillAllZones( brd );
-    }
+    if( aGerberJob->m_checkZonesBeforePlot && !fillAllZones( brd ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     PCB_PLOT_PARAMS plotOpts;
     PCB_PLOTTER::PlotJobToPlotOpts( plotOpts, aGerberJob, *m_reporter );
@@ -2450,8 +2427,7 @@ int PCBNEW_JOBS_HANDLER::JobExportFpUpgrade( JOB* aJob )
     }
     else
     {
-        if( !PCB_IO_MGR::ConvertLibrary( {}, upgradeJob->m_libraryPath, upgradeJob->m_outputLibraryPath,
-                                         nullptr /* REPORTER */ ) )
+        if( !PCB_IO_MGR::ConvertLibrary( {}, upgradeJob->m_libraryPath, upgradeJob->m_outputLibraryPath, m_reporter ) )
         {
             m_reporter->Report( ( "Unable to convert library\n" ), RPT_SEVERITY_ERROR );
             return CLI::EXIT_CODES::ERR_UNKNOWN;
@@ -2745,10 +2721,8 @@ int PCBNEW_JOBS_HANDLER::JobExportDrc( JOB* aJob )
 
     wxON_BLOCK_EXIT_OBJ1( *drcEngine, DRC_ENGINE::SetSchematicNetlist, nullptr );
 
-    if( drcJob->m_refillZones )
-    {
-        fillAllZones( brd );
-    }
+    if( drcJob->m_refillZones && !fillAllZones( brd ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     drcEngine->SetProgressReporter( m_progressReporter );
     wxON_BLOCK_EXIT_OBJ1( *drcEngine, DRC_ENGINE::SetProgressReporter, nullptr );
@@ -2765,7 +2739,7 @@ int PCBNEW_JOBS_HANDLER::JobExportDrc( JOB* aJob )
 
     brd->RecordDRCExclusions();
     brd->DeleteMARKERs( true, true );
-    drcEngine->RunTests( units, drcJob->m_reportAllTrackErrors, checkParity );
+    drcEngine->RunTests( units, drcJob->m_reportAllTrackErrors, checkParity, &commit );
 
     commit->Push( _( "DRC" ), SKIP_UNDO | SKIP_SET_DIRTY );
 
@@ -2842,14 +2816,9 @@ int PCBNEW_JOBS_HANDLER::JobExportDrc( JOB* aJob )
 }
 
 
-void PCBNEW_JOBS_HANDLER::refillFabZones( const JOB_EXPORT_PCB_FAB& aJob, BOARD* aBoard )
+bool PCBNEW_JOBS_HANDLER::refillFabZones( const JOB_EXPORT_PCB_FAB& aJob, BOARD* aBoard )
 {
-    if( !aJob.m_checkZonesBeforeExport )
-    {
-        return;
-    }
-
-    fillAllZones( aBoard );
+    return !aJob.m_checkZonesBeforeExport || fillAllZones( aBoard );
 }
 
 
@@ -2886,7 +2855,8 @@ int PCBNEW_JOBS_HANDLER::JobExportIpc2581( JOB* aJob )
         return CLI::EXIT_CODES::ERR_INVALID_OUTPUT_CONFLICT;
     }
 
-    refillFabZones( *job, brd );
+    if( !refillFabZones( *job, brd ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     if( !GenerateIpc2581File( *job, brd, m_progressReporter, m_reporter ) )
         return CLI::EXIT_CODES::ERR_UNKNOWN;
@@ -3072,7 +3042,8 @@ int PCBNEW_JOBS_HANDLER::JobExportOdb( JOB* aJob )
 
     // The helper handles output path creation, so hand it a job that already has fully-resolved
     // token context (title block and project overrides applied above).
-    refillFabZones( *job, brd );
+    if( !refillFabZones( *job, brd ) )
+        return CLI::EXIT_CODES::ERR_UNKNOWN;
 
     ODB_EXPORT_RESULT result = ::GenerateODBPPFiles( *job, brd, nullptr, m_progressReporter, m_reporter );
 
@@ -3275,6 +3246,14 @@ int PCBNEW_JOBS_HANDLER::JobDowngrade( JOB* aJob )
             if( !brd )
                 return CLI::EXIT_CODES::ERR_INVALID_INPUT_FILE;
 
+            // Variants (20260101) are board-wide, so report them once for the whole board.
+            int variantCount = static_cast<int>( brd->GetVariantNames().size() );
+
+            if( target->m_boardVersion < FIRST_PCB_VARIANTS && variantCount > 0 )
+            {
+                job->m_foundVariants.assign( brd->GetVariantNames().begin(), brd->GetVariantNames().end() );
+            }
+
             if( !job->m_variant.IsEmpty() )
             {
                 const std::vector<wxString>& names = brd->GetVariantNames();
@@ -3289,9 +3268,9 @@ int PCBNEW_JOBS_HANDLER::JobDowngrade( JOB* aJob )
                 }
                 else if( std::find( names.begin(), names.end(), job->m_variant ) == names.end() )
                 {
-                    m_reporter->Report(
-                            wxString::Format( _( "The board has no variant named '%s'.\n" ), job->m_variant ),
-                            RPT_SEVERITY_ERROR );
+                    m_reporter->Report( wxString::Format( _( "The board has no variant named '%s'.\n" ),
+                                                          job->m_variant ),
+                                        RPT_SEVERITY_ERROR );
                     return CLI::EXIT_CODES::ERR_ARGS;
                 }
                 else
@@ -3300,8 +3279,8 @@ int PCBNEW_JOBS_HANDLER::JobDowngrade( JOB* aJob )
                 }
             }
 
-            COMPATIBILITY_REPORT report =
-                    ClassifyBoardForDowngrade( brd.get(), *target, job->m_dropInsteadOfApproximate );
+            COMPATIBILITY_REPORT report = ClassifyBoardForDowngrade( brd.get(), *target,
+                                                                     job->m_dropInsteadOfApproximate );
 
             // Library losses belong in the report the user approves too.
             if( !job->m_libraryDir.IsEmpty() )
@@ -3370,12 +3349,17 @@ int PCBNEW_JOBS_HANDLER::JobDowngrade( JOB* aJob )
                                             job->m_dropInsteadOfApproximate ) )
             {
                 if( !badToken.IsEmpty() )
+                {
                     m_reporter->Report( wxString::Format( _( "Cannot export: the result still uses '%s', which %s "
                                                              "cannot open. This feature has no downgrade rule yet.\n" ),
-                                                          badToken, target->m_name ),
+                                                          badToken,
+                                                          target->m_name ),
                                         RPT_SEVERITY_ERROR );
+                }
                 else
+                {
                     m_reporter->Report( _( "Could not export the downgraded board.\n" ), RPT_SEVERITY_ERROR );
+                }
 
                 return CLI::EXIT_CODES::ERR_UNKNOWN;
             }
@@ -3467,7 +3451,9 @@ int PCBNEW_JOBS_HANDLER::JobDowngrade( JOB* aJob )
     {
         wxString where = job->m_filename.IsEmpty() ? _( "the footprint libraries" ) : job->m_filename;
 
-        m_reporter->Report( wxString::Format( _( "Error exporting '%s'.\n%s" ), where, ioe.What().GetData() ),
+        m_reporter->Report( wxString::Format( _( "Error exporting '%s'.\n%s" ),
+                                              where,
+                                              ioe.What().GetData() ),
                             RPT_SEVERITY_ERROR );
         return CLI::EXIT_CODES::ERR_UNKNOWN;
     }
@@ -3487,7 +3473,8 @@ int PCBNEW_JOBS_HANDLER::JobFpDowngrade( JOB* aJob )
 
     if( !target )
     {
-        m_reporter->Report( wxString::Format( _( "Unknown target version '%s'. Valid targets: %s\n" ), job->m_target,
+        m_reporter->Report( wxString::Format( _( "Unknown target version '%s'. Valid targets: %s\n" ),
+                                              job->m_target,
                                               DowngradeTargetNames() ),
                             RPT_SEVERITY_ERROR );
         return CLI::EXIT_CODES::ERR_ARGS;
@@ -3550,9 +3537,10 @@ int PCBNEW_JOBS_HANDLER::JobFpDowngrade( JOB* aJob )
     }
     catch( const IO_ERROR& ioe )
     {
-        m_reporter->Report(
-                wxString::Format( _( "Error exporting '%s'.\n%s" ), job->m_libraryPath, ioe.What().GetData() ),
-                RPT_SEVERITY_ERROR );
+        m_reporter->Report( wxString::Format( _( "Error exporting '%s'.\n%s" ),
+                                              job->m_libraryPath,
+                                              ioe.What().GetData() ),
+                            RPT_SEVERITY_ERROR );
         return CLI::EXIT_CODES::ERR_UNKNOWN;
     }
 
@@ -3622,8 +3610,8 @@ void PCBNEW_JOBS_HANDLER::loadOverrideDrawingSheet( BOARD* aBrd, const wxString&
 
         if( !DS_DATA_MODEL::GetTheInstance().LoadDrawingSheet( filename, &msg ) )
         {
-            m_reporter->Report( wxString::Format( _( "Error loading drawing sheet '%s'." ), path ) + wxS( "\n" ) + msg
-                                        + wxS( "\n" ),
+            m_reporter->Report( wxString::Format( _( "Error loading drawing sheet '%s'." ), path )
+                                    + wxS( "\n" ) + msg + wxS( "\n" ),
                                 RPT_SEVERITY_ERROR );
             return false;
         }
@@ -3838,8 +3826,7 @@ int PCBNEW_JOBS_HANDLER::JobImport( JOB* aJob )
             if( !job->m_layerMap.empty() || job->m_reportFormat != IMPORT_REPORT_FORMAT::NONE )
             {
                 mappable->RegisterCallback(
-                        [&]( const std::vector<INPUT_LAYER_DESC>& aDescs )
-                                -> std::map<wxString, PCB_LAYER_ID>
+                        [&]( const std::vector<INPUT_LAYER_DESC>& aDescs ) -> std::map<wxString, PCB_LAYER_ID>
                         {
                             std::map<wxString, PCB_LAYER_ID> result;
 
@@ -3848,25 +3835,25 @@ int PCBNEW_JOBS_HANDLER::JobImport( JOB* aJob )
                                 PCB_LAYER_ID target = desc.AutoMapLayer;
                                 wxString     method = wxS( "auto" );
 
-                                if( auto it = job->m_layerMap.find( desc.Name );
-                                    it != job->m_layerMap.end() )
+                                if( auto it = job->m_layerMap.find( desc.Name ); it != job->m_layerMap.end() )
                                 {
                                     PCB_LAYER_ID resolved = resolveKiCadLayerName( it->second );
 
                                     if( resolved == UNDEFINED_LAYER )
                                     {
-                                        warnings.push_back( wxString::Format(
-                                                _( "Layer map entry '%s' -> '%s' names an unknown "
-                                                   "KiCad layer; using automatic mapping instead" ),
-                                                desc.Name, it->second ) );
+                                        warnings.push_back( wxString::Format( _( "Layer map entry '%s' -> '%s' names "
+                                                                                 "an unknown KiCad layer; using "
+                                                                                 "automatic mapping instead" ),
+                                                                              desc.Name,
+                                                                              it->second ) );
                                     }
                                     else if( !desc.PermittedLayers.Contains( resolved ) )
                                     {
-                                        warnings.push_back( wxString::Format(
-                                                _( "Layer map entry '%s' -> '%s' is not a permitted "
-                                                   "target for this layer; using automatic mapping "
-                                                   "instead" ),
-                                                desc.Name, it->second ) );
+                                        warnings.push_back( wxString::Format( _( "Layer map entry '%s' -> '%s' is not "
+                                                                                 "a permitted target for this layer; "
+                                                                                 "using automatic mapping instead" ),
+                                                                              desc.Name,
+                                                                              it->second ) );
                                     }
                                     else
                                     {
@@ -3877,10 +3864,10 @@ int PCBNEW_JOBS_HANDLER::JobImport( JOB* aJob )
 
                                 if( desc.Required && target == UNDEFINED_LAYER )
                                 {
-                                    warnings.push_back( wxString::Format(
-                                            _( "No KiCad layer mapping for required source layer "
-                                               "'%s'; its items will not be imported" ),
-                                            desc.Name ) );
+                                    warnings.push_back( wxString::Format( _( "No KiCad layer mapping for required "
+                                                                             "source layer '%s'; its items will not "
+                                                                             "be imported" ),
+                                                                          desc.Name ) );
                                 }
 
                                 result.emplace( desc.Name, target );
@@ -3900,7 +3887,8 @@ int PCBNEW_JOBS_HANDLER::JobImport( JOB* aJob )
         }
 
         m_reporter->Report( wxString::Format( _( "Importing '%s' using %s format...\n" ),
-                                              job->m_inputFile, formatName ),
+                                              job->m_inputFile,
+                                              formatName ),
                             RPT_SEVERITY_INFO );
 
         // LoadBoard reports load failures and user cancellations by throwing.
@@ -4817,12 +4805,15 @@ int PCBNEW_JOBS_HANDLER::OpenDiffDialog( KICAD_DIFF::DOC_KIND aKind, const wxStr
         // beneath the change rectangles.
         const KICAD_DIFF::DIFF_COLOR_THEME theme;
 
+        const KICAD_DIFF::CHANGE_COLORS colors = KICAD_DIFF::BuildChangeColors( sides.diff, theme );
+
         DIALOG_KICAD_DIFF dlg(
                 parent, labelA, labelB, sides.diff, KICAD_DIFF::ExtractBoardGeometry( *boardA, theme.reference ),
                 KICAD_DIFF::ExtractBoardGeometry( *boardB, theme.comparison ),
-                [boardA, boardB, color = theme.reference]( WIDGET_DIFF_CANVAS& aCanvas, const KIID_PATH& )
+                [boardA, boardB, color = theme.reference, colors]( WIDGET_DIFF_CANVAS& aCanvas, const KIID_PATH& )
                 {
-                    KICAD_DIFF::ConfigurePcbDiffCanvasContext( aCanvas, boardA, boardB, color );
+                    KICAD_DIFF::ConfigurePcbDiffCanvasContext( aCanvas, boardA, boardB, color, colors.comparison, {},
+                                                               colors.categories );
                 } );
 
         progress.reset();

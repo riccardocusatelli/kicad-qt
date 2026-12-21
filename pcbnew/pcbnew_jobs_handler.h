@@ -124,7 +124,8 @@ protected:
     virtual BOARD* getEditorBoard() { return nullptr; }
 
     /// Fill the zones of @a aBoard (in the board editor, through its zone filler tool).
-    virtual void fillAllZones( BOARD* aBoard );
+    /// @return false if the fill failed.
+    virtual bool fillAllZones( BOARD* aBoard );
 
     /// A commit on @a aBoard (in the board editor, one that updates the editor).
     virtual std::unique_ptr<BOARD_COMMIT> makeCommit( BOARD* aBoard );
@@ -138,10 +139,11 @@ protected:
 
 private:
     BOARD* getBoard( const wxString& aPath = wxEmptyString );
-    void refillFabZones( const JOB_EXPORT_PCB_FAB& aJob, BOARD* aBoard );
+    bool refillFabZones( const JOB_EXPORT_PCB_FAB& aJob, BOARD* aBoard );
     LSEQ convertLayerArg( wxString& aLayerString, BOARD* aBoard ) const;
 
-    bool preparePlotLayers( JOB_EXPORT_PCB_PLOT* aJob, BOARD* aBoard, LSEQ& aLayersToPlot );
+    /// @return a CLI exit code
+    int preparePlotLayers( JOB_EXPORT_PCB_PLOT* aJob, BOARD* aBoard, LSEQ& aLayersToPlot );
     wxString resolvePlotOutputPath( JOB_EXPORT_PCB_PLOT* aJob, BOARD* aBoard,
                                    PLOT_FORMAT aFormat, bool aSingleOutput );
 

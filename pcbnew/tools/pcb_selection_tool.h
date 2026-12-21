@@ -26,6 +26,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include <tool/actions.h>
 #include <math/vector2d.h>
@@ -169,6 +170,10 @@ public:
      * mouse-up actually selects, however the group, pad and hierarchy filters fall.
      */
     std::vector<BOARD_ITEM*> CollectMultiple( KIGFX::PREVIEW::SELECTION_AREA& aArea );
+
+    /// The area of the last selection that added items. Reading it clears it, so a later
+    /// click cannot reuse it.
+    std::optional<SHAPE_LINE_CHAIN> TakeLastAreaOutline();
 
     /**
      * Selects multiple PCB items within a specified area.
@@ -383,8 +388,6 @@ public:
      * @return true if the given point is contained in any of selected items' bounding boxes.
      */
     bool SelectionContains( const VECTOR2I& aPoint ) const;
-
-    SELECTION_MODE GetSelectionMode() const { return m_selectionMode; }
 
 protected:
     KIGFX::PCB_VIEW* view() const
@@ -676,11 +679,11 @@ private:
     PCB_GROUP*               m_enteredGroup;         ///< If non-null, selections are limited to members of this group
     KIGFX::VIEW_GROUP        m_enteredGroupOverlay;  ///< Overlay for the entered group's frame.
 
-    SELECTION_MODE           m_selectionMode;        ///< Current selection mode
-
     bool                     m_lockedItemsFiltered;
 
     PCB_TABLECELL*           m_previousFirstCell;    ///< Anchor cell for shift+click range selection in a PCB_TABLE.
+
+    std::optional<SHAPE_LINE_CHAIN> m_lastAreaOutline;
 
     class PRIV;                                      ///< Private state (opaque pointer/compilation firewall)
     std::unique_ptr<PRIV>    m_priv;

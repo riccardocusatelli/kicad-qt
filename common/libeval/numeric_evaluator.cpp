@@ -237,6 +237,20 @@ bool NUMERIC_EVALUATOR::IsOldSchoolDecimalSeparator( char ch, double* siScaler )
 };
 
 
+bool NUMERIC_EVALUATOR::IsDecimalSeparator( wxUniChar ch, char localeSeparator, bool allowInfixNotation )
+{
+    double dummy;
+
+    if( ch == localeSeparator || ch == '.' || ch == ',' )
+        return true;
+
+    if( allowInfixNotation && IsOldSchoolDecimalSeparator( ch, &dummy ) )
+        return true;
+
+    return false;
+};
+
+
 bool NUMERIC_EVALUATOR::IsDecimalSeparator( char ch, char localeSeparator, bool allowInfixNotation )
 {
     double dummy;
@@ -260,7 +274,7 @@ bool NUMERIC_EVALUATOR::IsDigit( char ch )
 
 NUMERIC_EVALUATOR::Token NUMERIC_EVALUATOR::getToken()
 {
-    bool allowInfix = m_defaultUnits == Unit::SI;
+    bool contextAllowsInfixNotation = m_defaultUnits == Unit::SI;
 
     Token retval;
     retval.token = ENDS;
@@ -282,14 +296,25 @@ NUMERIC_EVALUATOR::Token NUMERIC_EVALUATOR::getToken()
             [&]( double* aScaler )
             {
                 bool   haveSeparator = false;
+                bool   haveDigit = false;
                 double siScaler = 1.0;
                 char   ch = m_token.input[ m_token.pos ];
 
                 size_t idx = 0;
 
+                auto isDecimalSeparator =
+                        [&]( char c ) -> bool
+                        {
+                            // Infix only between digits so 4k7 scales while 5mm and 100ps keep their units
+                            bool allowInfix = contextAllowsInfixNotation
+                                                && haveDigit && wxIsdigit( m_token.input[m_token.pos+1] );
+
+                            return NUMERIC_EVALUATOR::IsDecimalSeparator( ch, m_localeDecimalSeparator, allowInfix );
+                        };
+
                 do
                 {
-                    if( IsDecimalSeparator( ch, m_localeDecimalSeparator, allowInfix ) )
+                    if( isDecimalSeparator( ch ) )
                     {
                         if( haveSeparator )
                             break;
@@ -303,12 +328,13 @@ NUMERIC_EVALUATOR::Token NUMERIC_EVALUATOR::getToken()
                     }
                     else
                     {
+                        haveDigit = true;
                         m_token.token[ idx++ ] = ch;
                     }
 
                     ch = m_token.input[++m_token.pos];
 
-                } while( IsDigit( ch ) || IsDecimalSeparator( ch, m_localeDecimalSeparator, allowInfix ) );
+                } while( IsDigit( ch ) || isDecimalSeparator( ch ) );
 
                 m_token.token[ idx ] = 0;
             };
@@ -412,7 +438,7 @@ NUMERIC_EVALUATOR::Token NUMERIC_EVALUATOR::getToken()
                     return Unit::Mil;
                 }
 
-                if( allowInfix && sizeLeft >= 1 && IsOldSchoolDecimalSeparator( ch, siScaler ) )
+                if( contextAllowsInfixNotation && sizeLeft >= 1 && IsOldSchoolDecimalSeparator( ch, siScaler ) )
                 {
                     m_token.pos++;
                     return Unit::SI;
@@ -441,7 +467,7 @@ NUMERIC_EVALUATOR::Token NUMERIC_EVALUATOR::getToken()
     {
         /* End of input */
     }
-    else if( IsDigit( ch ) || IsDecimalSeparator( ch, m_localeDecimalSeparator, allowInfix ) )
+    else if( IsDigit( ch ) || IsDecimalSeparator( ch, m_localeDecimalSeparator, false ) )
     {
         // VALUE
         extractNumber( &siScaler );
