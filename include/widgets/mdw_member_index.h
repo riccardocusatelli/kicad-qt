@@ -117,7 +117,7 @@ KIQT_COMMON_API MDW_ITEM_REF MdwMemberRef( const MDW_TEAM_LIBRARY& aBinding, con
 
 
 /// One library and snapshot the member index holds, as MdwSupersededEntries weighs it
-struct KICOMMON_API MDW_INDEX_ENTRY
+struct KIQT_COMMON_API MDW_INDEX_ENTRY
 {
     wxString key;     ///< The index's key for the library and snapshot
     wxString library; ///< The same for every snapshot of one library
@@ -133,8 +133,8 @@ struct KICOMMON_API MDW_INDEX_ENTRY
  * aNamed holds each library and the snapshot a copy of it names. An entry being listed is kept, and so is a
  * fallback while a snapshot a copy names has no listing yet.
  */
-KICOMMON_API std::vector<wxString> MdwSupersededEntries( const std::vector<MDW_INDEX_ENTRY>&            aEntries,
-                                                         const std::set<std::pair<wxString, wxString>>& aNamed );
+KIQT_COMMON_API std::vector<wxString> MdwSupersededEntries( const std::vector<MDW_INDEX_ENTRY>&            aEntries,
+                                                            const std::set<std::pair<wxString, wxString>>& aNamed );
 
 
 /// The libraries whose listings changed since listeners last heard
