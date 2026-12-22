@@ -40,6 +40,11 @@ jobs:
         run: |
           $env:VCPKG_ROOT = $env:KICAD_VCPKG_ROOT
           git clone --filter=tree:0 https://github.com/microsoft/vcpkg $env:VCPKG_ROOT
+          # The tools of vcpkg (CMake...) of the same commit as its ports: the ones of its master can
+          # be too new for them (CMake 4.5 does not configure the boost-locale of the baseline)
+          $baseline = ( Get-Content vcpkg-configuration.json -Raw | ConvertFrom-Json )."default-registry".baseline
+          git -C $env:VCPKG_ROOT checkout --quiet $baseline
+          if( $LASTEXITCODE -ne 0 ) { throw "vcpkg: no checkout of the baseline $baseline" }
           & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
           New-Item -ItemType Directory -Force -Path "${{ github.workspace }}\vcpkg-cache" | Out-Null
 
@@ -120,6 +125,11 @@ jobs:
           if( -not ( Get-Command ccache -ErrorAction SilentlyContinue ) ) { Write-Host "::warning::ccache is not installed: no compiler cache" }
           $global:LASTEXITCODE = 0
           git clone --filter=tree:0 https://github.com/microsoft/vcpkg $env:VCPKG_ROOT
+          # The tools of vcpkg (CMake...) of the same commit as its ports: the ones of its master can
+          # be too new for them (CMake 4.5 does not configure the boost-locale of the baseline)
+          $baseline = ( Get-Content vcpkg-configuration.json -Raw | ConvertFrom-Json )."default-registry".baseline
+          git -C $env:VCPKG_ROOT checkout --quiet $baseline
+          if( $LASTEXITCODE -ne 0 ) { throw "vcpkg: no checkout of the baseline $baseline" }
           & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
 
       - name: Restore the libraries
