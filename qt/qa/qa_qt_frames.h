@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <vector>
 #include <kiqt.h>     // Qt, without its METHOD macro
 #include <QApplication>
 #include <QDialog>
@@ -96,20 +97,43 @@ inline void settle( int aMilliseconds = 50 )
 
 
 /// Run a function on the next dialog that opens (modal, or quasi-modal: a dialog with its own
-/// event loop, which is not a modal widget).  @return the poll of the dialogs (deleted once the
-/// dialog is found).
+/// event loop, which is not a modal widget).  A dialog still shown from before is not the next one:
+/// taken for it, the new dialog would wait for ever.  @return the poll of the dialogs (deleted once
+/// the dialog is found).
 inline QTimer* onNextDialog( std::function<void( QDialog* )> aFunction )
 {
-    QTimer* poll = new QTimer();
+    QTimer*                        poll = new QTimer();
+    std::vector<QPointer<QDialog>> before;
+
+    for( QWidget* widget : QApplication::topLevelWidgets() )
+    {
+        QDialog* dialog = qobject_cast<QDialog*>( widget );
+
+        if( dialog && dialog->isVisible() )
+        {
+            std::printf( "    already shown: dialog \"%s\" (%s)\n",
+                         dialog->windowTitle().toUtf8().constData(),
+                         dialog->metaObject()->className() );
+            before.emplace_back( dialog );
+        }
+    }
 
     QObject::connect( poll, &QTimer::timeout, poll,
-                      [poll, aFunction]()
+                      [poll, aFunction, before]() mutable
                       {
+                          // Once closed, a dialog can be the next one too
+                          std::erase_if( before,
+                                         []( const QPointer<QDialog>& aDialog )
+                                         {
+                                             return !aDialog || !aDialog->isVisible();
+                                         } );
+
                           for( QWidget* widget : QApplication::topLevelWidgets() )
                           {
                               QDialog* dialog = qobject_cast<QDialog*>( widget );
 
-                              if( dialog && dialog->isVisible() )
+                              if( dialog && dialog->isVisible()
+                                  && std::find( before.begin(), before.end(), dialog ) == before.end() )
                               {
                                   poll->stop();
                                   poll->deleteLater();
@@ -168,10 +192,17 @@ inline void testDialog( TOOL_MANAGER* aToolMgr, const TOOL_ACTION& aAction, cons
     bool shown = false;
     bool fits = false;
     bool closed = false;
+    bool done = false;
+
+    // The dialog that was tested, to name it if another one keeps the action waiting
+    QString tested;
 
     QTimer* poll = onNextDialog( [&]( QDialog* aDialog )
                   {
                       shown = true;
+                      tested = QStringLiteral( "\"%1\" (%2)" )
+                                       .arg( aDialog->windowTitle(),
+                                             QString::fromLatin1( aDialog->metaObject()->className() ) );
                       settle( 200 );
 
                       // What the test does in the dialog
@@ -200,11 +231,45 @@ inline void testDialog( TOOL_MANAGER* aToolMgr, const TOOL_ACTION& aAction, cons
                       // Not closed: rejected, the test goes on
                       if( !closed )
                           aDialog->reject();
+
+                      done = true;
                   } );
 
     QPointer<QTimer> pollPtr( poll );
 
+    // A modal dialog left after the test of the first one is closed, and reported: the test must
+    // not wait for ever
+    QTimer        watch;
+    QElapsedTimer waiting;
+
+    QObject::connect( &watch, &QTimer::timeout,
+                      [&]()
+                      {
+                          QDialog* modal = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+
+                          if( !done || !modal )
+                          {
+                              waiting.invalidate();
+                          }
+                          else if( !waiting.isValid() )
+                          {
+                              waiting.start();
+                          }
+                          else if( waiting.elapsed() > 5000 )
+                          {
+                              std::printf( "    dialog \"%s\" (%s) left open, the tested one was %s\n",
+                                           modal->windowTitle().toUtf8().constData(),
+                                           modal->metaObject()->className(),
+                                           tested.toUtf8().constData() );
+                              closed = false;
+                              waiting.invalidate();
+                              modal->reject();
+                          }
+                      } );
+    watch.start( 200 );
+
     aToolMgr->RunAction( aAction );
+    watch.stop();
     settle( 300 );
 
     // No dialog: the poll does not wait for the next one

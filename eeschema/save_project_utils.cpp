@@ -33,6 +33,7 @@
 #include <schematic.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
+#include <sch_io/kicad_sexpr/sch_io_kicad_sexpr.h>
 #include <sch_sheet_path.h>
 #include <trace_helpers.h>
 #include <wx/translation.h>
@@ -171,10 +172,9 @@ static SAVE_COPY_SHEET_FILES getSaveCopySheetFileNames( SCH_SCREENS& aScreens,
 }
 
 
-// Return an error naming two sources that a Save As would write to the same file
-static wxString getSaveAsCollision( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
-                                    const wxFileName& aNewRoot, bool aSaveCopy, bool aCopySubsheets,
-                                    bool aIncludeExternSheets )
+wxString GetSaveAsCollision( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
+                             const wxFileName& aNewRoot, bool aSaveCopy, bool aCopySubsheets,
+                             bool aIncludeExternSheets )
 {
     std::map<std::filesystem::path::string_type, wxString> sources;
     wxString                                               error;
@@ -252,7 +252,7 @@ bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxF
 {
     SCH_SCREEN* screen;
 
-    aErrorMsg = getSaveAsCollision( aSchematic, aScreens, aOldRoot, aNewRoot, aSaveCopy, aCopySubsheets,
+    aErrorMsg = GetSaveAsCollision( aSchematic, aScreens, aOldRoot, aNewRoot, aSaveCopy, aCopySubsheets,
                                     aIncludeExternSheets );
 
     if( !aErrorMsg.IsEmpty() )

@@ -26,6 +26,11 @@ bool PrepareSaveAsFiles( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens,
                          std::unordered_map<SCH_SCREEN*, wxString>& aFilenameMap,
                          wxString& aErrorMsg, SAVE_COPY_SHEET_FILES* aCopySheetFiles = nullptr );
 
+/// Return an error naming two sources that a Save As would write to the same file
+wxString GetSaveAsCollision( SCHEMATIC& aSchematic, SCH_SCREENS& aScreens, const wxFileName& aOldRoot,
+                             const wxFileName& aNewRoot, bool aSaveCopy, bool aCopySubsheets,
+                             bool aIncludeExternSheets );
+
 /**
  * List the existing files that copying subsheets in a Save As would replace with another sheet.
  *

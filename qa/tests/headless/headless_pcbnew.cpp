@@ -117,7 +117,7 @@ int runDrc( BOARD* aBoard )
             } );
 
     aBoard->DeleteMARKERs( true, true );
-    engine->RunTests( EDA_UNITS::MM, false, false );
+    engine->RunTests( EDA_UNITS::MM, false, false, &commit );
     engine->ClearViolationHandler();
     engine->SetDrawingSheet( nullptr );
 

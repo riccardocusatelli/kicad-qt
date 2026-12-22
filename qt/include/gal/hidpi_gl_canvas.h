@@ -38,6 +38,7 @@
 #include <algorithm>
 
 #include <QPointer>
+#include <QSize>
 #include <QWidget>
 
 #include <view/view_controls.h>
@@ -171,6 +172,7 @@ private:
 
     QWindow*          m_window;
     QWidget*          m_container;
+    QSize             m_presentedSize; ///< Size of the window at the last frame shown
     QPointer<QWidget> m_mouseListener;
     QPointer<QWidget> m_paintListener;
 };

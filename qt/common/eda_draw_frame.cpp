@@ -1533,7 +1533,7 @@ std::vector<const PLUGIN_ACTION*> EDA_DRAW_FRAME::GetOrderedPluginActions( PLUGI
     KI_CHECK( aCfg, actions );
 
     API_PLUGIN_MANAGER& mgr = PgmGui().GetPluginManager();
-    std::vector<const PLUGIN_ACTION*> unsorted = mgr.GetActionsForScope( aScope );
+    std::vector<const PLUGIN_ACTION*> unsorted = mgr.GetActionsForScope( aScope, true );
     std::map<wxString, const PLUGIN_ACTION*> actionMap;
     std::set<const PLUGIN_ACTION*> handled;
 

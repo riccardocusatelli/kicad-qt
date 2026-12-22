@@ -478,16 +478,6 @@ wxString API_PLUGIN_MANAGER::GetPluginStatusMessage( const wxString& aIdentifier
 }
 
 
-void API_PLUGIN_MANAGER::notifyAvailabilityChanged() const
-{
-    if( m_parent )
-    {
-        wxCommandEvent* evt = new wxCommandEvent( EDA_EVT_PLUGIN_AVAILABILITY_CHANGED, wxID_ANY );
-        m_parent->QueueEvent( evt );
-    }
-}
-
-
 void API_PLUGIN_MANAGER::recreateCancelledPlugin( const wxString& aIdentifier )
 {
     m_cancelledPlugins.erase( aIdentifier );

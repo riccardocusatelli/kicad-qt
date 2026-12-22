@@ -272,7 +272,7 @@ wxString formatFindByPropertiesDisplayValue( PCB_EDIT_FRAME* aFrame, PROPERTY_BA
         return aValue.GetString();
     }
 
-    wxPGProperty* pgProperty = PGPropertyFactory( aProperty, aFrame );
+    TOOLKIT_PG_PROPERTY* pgProperty = PGPropertyFactory( aProperty, aFrame );
 
     if( pgProperty )
     {

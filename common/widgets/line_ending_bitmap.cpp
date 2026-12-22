@@ -48,7 +48,7 @@ wxBitmap MakeLineEndingBitmap( LINE_ENDING_STYLE aStyle, const wxSize& aSize, co
     // Plain GDI leaves the alpha channel at zero on MSW
     wxGCDC dc( mdc );
 
-    dc.SetBackground( wxBrush( wxTransparentColour ) );
+    dc.SetBackground( wxBrush( wxColour( 0, 0, 0, wxALPHA_TRANSPARENT ) ) );
     dc.Clear();
 
     int w = physSize.GetWidth();
@@ -129,8 +129,12 @@ wxBitmap MakeLineEndingBitmap( LINE_ENDING_STYLE aStyle, const wxSize& aSize, co
     dc.SetPen( wxPen( aForeground, static_cast<int>( scaleFactor ) ) );
     dc.DrawLine( lineDrawStartX, midY, lineDrawEndX, midY );
 
-    // Release the graphics context before the bitmap leaves the memory DC
+#ifndef KICAD_WX_FREE
+    // Release the graphics context before the bitmap leaves the memory DC (with Qt both draw with
+    // the painter of the memory DC)
     dc.SetGraphicsContext( nullptr );
+#endif
+
     mdc.SelectObject( wxNullBitmap );
     bitmap.SetScaleFactor( scaleFactor );
     return bitmap;

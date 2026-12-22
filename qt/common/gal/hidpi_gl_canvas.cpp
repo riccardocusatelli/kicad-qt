@@ -203,6 +203,15 @@ void HIDPI_GL_CANVAS::SwapBuffers()
 {
     if( QOpenGLContext* context = QOpenGLContext::currentContext() )
         context->swapBuffers( m_window );
+
+    // On X11 Mesa can present the first frame after a resize in buffers of the old size (160x160
+    // for a new window), over a part of the canvas only.  The next frame has the right size: a
+    // canvas that nothing else draws again (the diff viewer) must not stay with the first one
+    if( m_window->size() != m_presentedSize )
+    {
+        m_presentedSize = m_window->size();
+        PostPaint();
+    }
 }
 
 

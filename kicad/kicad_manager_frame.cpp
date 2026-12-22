@@ -647,7 +647,7 @@ void KICAD_MANAGER_FRAME::CreatePCM()
 
                             if( aUpdateCount > 0 )
                             {
-                                Pgm().GetNotificationsManager().CreateOrUpdate(
+                                PgmGui().GetNotificationsManager().CreateOrUpdate(
                                         wxS( "pcm" ),
                                         _( "PCM Updates Available" ),
                                         wxString::Format( _( "%d package update(s) available" ), aUpdateCount ),
@@ -655,7 +655,7 @@ void KICAD_MANAGER_FRAME::CreatePCM()
                             }
                             else
                             {
-                                Pgm().GetNotificationsManager().Remove( wxS( "pcm" ) );
+                                PgmGui().GetNotificationsManager().Remove( wxS( "pcm" ) );
                             }
 
                             updatePcmButtonBadge();

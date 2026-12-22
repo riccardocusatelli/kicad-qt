@@ -27,6 +27,7 @@
 
 #include "qa_qt_frames.h"
 
+#include <QAbstractEventDispatcher>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -306,8 +307,15 @@ inline int treeRows( QWidget* aDialog )
 /// force, so that the test goes on).
 inline bool rejectDialog( QDialog* aDialog )
 {
+    // This runs in the event loop of the dialog (exec()).  On macOS the nested processing of the
+    // events in settle() consumes the interruption that ends it, and exec() then waits for an
+    // event that may never come: interrupt it again, and keep waking it until the dialog goes.
+    QTimer* wakeUp = new QTimer( aDialog );
+    wakeUp->start( 50 );
+
     aDialog->reject();
     settle( 200 );
+    QAbstractEventDispatcher::instance()->interrupt();
 
     if( !aDialog->isVisible() )
         return true;

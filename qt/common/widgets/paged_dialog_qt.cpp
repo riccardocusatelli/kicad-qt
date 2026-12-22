@@ -30,20 +30,42 @@
 
 #include <widgets/paged_dialog.h>
 #include <wx/grid.h>
+#include <wx/tokenzr.h>
 
 #include <algorithm>
+#include <functional>
 #include <map>
+#include <optional>
 
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QComboBox>
+#include <QGroupBox>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLayout>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QRegularExpression>
 #include <QScreen>
+#include <QStackedWidget>
 #include <QTableWidget>
-
+#include <QTabWidget>
 #include <QTextBlock>
+#include <QTextDocumentFragment>
 #include <QTimer>
+#include <QTreeWidget>
 
+#include <core/ki_assert.h>
 #include <launch_ext.h>
+#include <pgm_base.h>
+#include <project.h>
+#include <scoped_set_reset.h>
+#include <settings/common_settings.h>
+#include <settings/common_settings_internals.h>
 #include <string_utils.h>
 #include <paths.h>
 #include <widgets/resettable_panel.h>
@@ -58,6 +80,73 @@
 // This is not a simple page index because some dialogs have dynamic page sets.
 static std::map<wxString, wxString> g_lastPage;
 static std::map<wxString, wxString> g_lastParentPage;
+
+// Only pages explicitly opted in by their dialog may reuse labels from another instance.
+// One entry per dialog, holding the identity its labels were read from so that opening a
+// different project replaces them instead of adding to the map for the rest of the session.
+struct SEARCH_LABEL_CACHE
+{
+    wxString                                  identity;
+    std::map<wxString, std::vector<wxString>> labels;
+};
+
+static std::map<wxString, SEARCH_LABEL_CACHE> s_searchLabels;
+
+
+// Controls are rebuilt while the dialog is open, so forget the ones already destroyed
+static void pruneDestroyed( std::vector<wxWeakRef<wxWindow>>& aWindows )
+{
+    std::erase_if( aWindows,
+                   []( const wxWeakRef<wxWindow>& aRef )
+                   {
+                       return !aRef.get();
+                   } );
+}
+
+
+/// Keeps the focus where it is while pages are made and selected, with the selection of a field.
+class FOCUS_KEEPER
+{
+public:
+    FOCUS_KEEPER() : m_focus( QApplication::focusWidget() ) {}
+
+    bool IsIn( const QWidget* aParent ) const
+    {
+        return m_focus && ( m_focus == aParent || aParent->isAncestorOf( m_focus ) );
+    }
+
+    void Restore()
+    {
+        // OtherFocusReason: a field selects all its text only with the focus of the Tab key
+        if( m_focus && QApplication::focusWidget() != m_focus )
+            m_focus->setFocus( Qt::OtherFocusReason );
+    }
+
+private:
+    QPointer<QWidget> m_focus;
+};
+
+
+/// The keys of the search field, before the field and the dialog.
+class SEARCH_KEY_FILTER : public QObject
+{
+public:
+    SEARCH_KEY_FILTER( QWidget* aField, std::function<bool( int )> aHandler ) :
+            QObject( aField ),
+            m_handler( std::move( aHandler ) )
+    {
+        aField->installEventFilter( this );
+    }
+
+    bool eventFilter( QObject* aObject, QEvent* aEvent ) override
+    {
+        return aEvent->type() == QEvent::KeyPress
+               && m_handler( static_cast<QKeyEvent*>( aEvent )->key() );
+    }
+
+private:
+    std::function<bool( int )> m_handler;
+};
 
 
 /**
@@ -98,7 +187,12 @@ static void fitPagedDialog( QWidget* aDialog )
 class FIT_FILTER : public QObject
 {
 public:
-    explicit FIT_FILTER( QWidget* aDialog ) : QObject( aDialog ), m_dialog( aDialog ) {}
+    FIT_FILTER( QWidget* aDialog, std::function<void()> aPaletteChanged ) :
+            QObject( aDialog ),
+            m_dialog( aDialog ),
+            m_paletteChanged( std::move( aPaletteChanged ) )
+    {
+    }
 
     bool eventFilter( QObject* aObject, QEvent* aEvent ) override
     {
@@ -114,13 +208,19 @@ public:
                                     fitPagedDialog( m_dialog );
                                 } );
         }
+        else if( aObject == m_dialog && aEvent->type() == QEvent::PaletteChange )
+        {
+            // The faded pages hold a colour of the theme: after the tree has its new one
+            QTimer::singleShot( 0, this, m_paletteChanged );
+        }
 
         return false;
     }
 
 private:
-    QWidget* m_dialog;
-    bool     m_pending = false;
+    QWidget*              m_dialog;
+    std::function<void()> m_paletteChanged;
+    bool                  m_pending = false;
 };
 
 
@@ -131,7 +231,8 @@ PAGED_DIALOG::PAGED_DIALOG( wxWindow* aParent, const wxString& aTitle, bool aSho
         m_auxiliaryButton( nullptr ),
         m_resetButton( nullptr ),
         m_openPrefsDirButton( nullptr ),
-        m_title( aTitle )
+        m_title( aTitle ),
+        m_searchCtrl( nullptr )
 {
     wxBoxSizer* mainSizer = new wxBoxSizer( wxVERTICAL );
     setLayout( mainSizer );
@@ -143,6 +244,21 @@ PAGED_DIALOG::PAGED_DIALOG( wxWindow* aParent, const wxString& aTitle, bool aSho
     treebookPanel->SetBorders( false, false, false, true );
     QVBoxLayout* treebookSizer = new QVBoxLayout( treebookPanel );
     treebookSizer->setContentsMargins( 0, 0, 0, 2 );
+
+    m_searchCtrl = new wxSearchCtrl( treebookPanel, wxID_ANY );
+    m_searchCtrl->ShowCancelButton( true );
+    m_searchCtrl->SetDescriptiveText( _( "Search settings" ) );
+
+    // The query is navigation state, not a setting
+    ExcludeFromControlUndoRedo( m_searchCtrl );
+    OptOut( m_searchCtrl );
+
+    // As wide as the tree, below (finishInitialization)
+    QHBoxLayout* searchSizer = new QHBoxLayout();
+    searchSizer->setContentsMargins( 4, 4, 0, 4 );
+    searchSizer->addWidget( m_searchCtrl );
+    searchSizer->addStretch( 1 );
+    treebookSizer->addLayout( searchSizer );
 
     m_treebook = new WX_TREEBOOK( treebookPanel, wxID_ANY );
     m_treebook->SetFont( KIUI::GetControlFont( this ) );
@@ -207,7 +323,147 @@ PAGED_DIALOG::PAGED_DIALOG( wxWindow* aParent, const wxString& aTitle, bool aSho
     m_treebook->Bind( wxEVT_TREEBOOK_PAGE_CHANGED, &PAGED_DIALOG::onPageChanged, this );
     m_treebook->Bind( wxEVT_TREEBOOK_PAGE_CHANGING, &PAGED_DIALOG::onPageChanging, this );
 
-    installEventFilter( new FIT_FILTER( this ) );
+    m_searchCtrl->Bind( wxEVT_TEXT, &PAGED_DIALOG::onSearchText, this );
+    new SEARCH_KEY_FILTER( m_searchCtrl, [this]( int aKey ) { return onSearchKey( aKey ); } );
+
+    // The pages are read between the events of the user, one at a time
+    m_searchTimer = new QTimer( this );
+    m_searchTimer->setInterval( 0 );
+
+    QObject::connect( m_searchTimer, &QTimer::timeout, this,
+                      [this]()
+                      {
+                          wxIdleEvent event;
+                          onSearchIdle( event );
+
+                          if( !m_indexingSearch )
+                              m_searchTimer->stop();
+                      } );
+
+    installEventFilter( new FIT_FILTER( this, [this]() { refadeSearchMisses(); } ) );
+}
+
+
+static const wxString TREE_PATH_SEPARATOR = wxS( "  >  " );
+
+static const char* COLLAPSED_NODES_KEY = "__collapsedNodes";
+
+
+/// Return the pages that have children.
+static std::set<size_t> treeNodes( const WX_TREEBOOK* aTreebook )
+{
+    std::set<size_t> nodes;
+
+    for( size_t page = 0; page < aTreebook->GetPageCount(); ++page )
+    {
+        int parent = aTreebook->GetPageParent( page );
+
+        if( parent != wxNOT_FOUND )
+            nodes.insert( static_cast<size_t>( parent ) );
+    }
+
+    return nodes;
+}
+
+
+wxString PAGED_DIALOG::pagePath( size_t aPage ) const
+{
+    wxString path = m_treebook->GetPageText( aPage );
+
+    for( int parent = m_treebook->GetPageParent( aPage ); parent != wxNOT_FOUND;
+         parent = m_treebook->GetPageParent( static_cast<size_t>( parent ) ) )
+    {
+        path = m_treebook->GetPageText( static_cast<size_t>( parent ) ) + TREE_PATH_SEPARATOR + path;
+    }
+
+    return path;
+}
+
+
+std::set<wxString> PAGED_DIALOG::collapsedNodes() const
+{
+    std::set<wxString> collapsed;
+
+    for( size_t node : treeNodes( m_treebook ) )
+    {
+        if( !m_treebook->IsNodeExpanded( node ) )
+            collapsed.insert( pagePath( node ) );
+    }
+
+    return collapsed;
+}
+
+
+void PAGED_DIALOG::saveTreeExpansion() const
+{
+    COMMON_SETTINGS* settings = Pgm().GetCommonSettings();
+
+    if( !settings )
+        return;
+
+    nlohmann::json collapsed = nlohmann::json::array();
+
+    // Sections a search opened were not opened by the user
+    for( const wxString& path : m_collapsedBeforeSearch.value_or( collapsedNodes() ) )
+        collapsed.push_back( std::string( path.ToUTF8() ) );
+
+    settings->CsInternals().m_dialogControlValues[dialogKey()][COLLAPSED_NODES_KEY] = collapsed;
+}
+
+
+void PAGED_DIALOG::restoreTreeExpansion( const std::set<wxString>& aCollapsed )
+{
+    std::set<int> openAncestors;
+
+    // Collapsing the section holding the open page would select the section instead
+    for( int parent = m_treebook->GetSelection(); parent != wxNOT_FOUND; )
+    {
+        parent = m_treebook->GetPageParent( static_cast<size_t>( parent ) );
+
+        if( parent != wxNOT_FOUND )
+            openAncestors.insert( parent );
+    }
+
+    for( size_t node : treeNodes( m_treebook ) )
+    {
+        if( aCollapsed.contains( pagePath( node ) ) && !openAncestors.contains( static_cast<int>( node ) ) )
+            m_treebook->CollapseNode( node );
+        else
+            m_treebook->ExpandNode( node );
+    }
+}
+
+
+void PAGED_DIALOG::loadTreeExpansion()
+{
+    COMMON_SETTINGS* settings = Pgm().GetCommonSettings();
+
+    if( !settings )
+        return;
+
+    auto dialogIt = settings->CsInternals().m_dialogControlValues.find( dialogKey() );
+
+    if( dialogIt == settings->CsInternals().m_dialogControlValues.end() )
+        return;
+
+    auto nodesIt = dialogIt->second.find( COLLAPSED_NODES_KEY );
+
+    if( nodesIt == dialogIt->second.end() || !nodesIt->second.is_array() )
+        return;
+
+    std::set<wxString> collapsed;
+
+    for( const nlohmann::json& entry : nodesIt->second )
+    {
+        if( entry.is_string() )
+            collapsed.insert( wxString::FromUTF8( entry.get<std::string>() ) );
+    }
+
+    for( size_t node : treeNodes( m_treebook ) )
+    {
+        if( collapsed.contains( pagePath( node ) ) )
+            m_treebook->CollapseNode( node );
+    }
 }
 
 
@@ -220,6 +476,9 @@ void PAGED_DIALOG::finishInitialization()
     QTreeWidget* tree = m_treebook->GetTreeCtrl();
     tree->resizeColumnToContents( 0 );
     tree->setMinimumWidth( tree->columnWidth( 0 ) + 40 );
+
+    // The search field ends where the tree ends
+    m_searchCtrl->setFixedWidth( std::max( 60, tree->minimumWidth() - 4 ) );
 }
 
 
@@ -252,6 +511,8 @@ wxWindow* PAGED_DIALOG::ShowPage( const wxString& aTitle )
 
 PAGED_DIALOG::~PAGED_DIALOG()
 {
+    saveTreeExpansion();
+
     // Store the current parentPageTitle/pageTitle hierarchy so we can re-select it
     // next time.
     wxString lastPage = wxEmptyString;
@@ -280,6 +541,8 @@ bool PAGED_DIALOG::TransferDataToWindow()
 
     if( !DIALOG_SHIM::TransferDataToWindow() )
         return false;
+
+    loadTreeExpansion();
 
     // Search for a page matching the lastParentPageTitle/lastPageTitle hierarchy
     wxString lastPage = g_lastPage[ m_title ];
@@ -491,6 +754,13 @@ void PAGED_DIALOG::onPageChanged( wxBookCtrlEvent& event )
     // The dialog fits the page now; it grows again when the layouts take the sizes of the
     // content (FIT_FILTER)
     fitPagedDialog( this );
+
+    // A page the user chose must not be left again when the last labels are read
+    if( !m_selectingSearchMatch )
+        m_pendingSearchAction = SEARCH_ACTION::REFRESH;
+
+    // Refresh after derived page handlers have updated their project data.
+    QTimer::singleShot( 0, this, [this]() { refreshSearch(); } );
 }
 
 
@@ -540,45 +810,337 @@ void PAGED_DIALOG::onOpenPrefsDir( wxCommandEvent& aEvent )
 }
 
 
-/*
- * The search of the pages of KiCad master (the search box above the tree) is not in the Qt
- * dialog: its index is kept by nothing, and the pages that feed it are told nothing.
- */
 void PAGED_DIALOG::ExcludeFromSearchIndex( wxWindow* aWindow )
 {
+    if( PAGED_DIALOG* dialog = GetDialog( aWindow ) )
+        dialog->excludeFromSearchIndex( aWindow );
 }
 
 
-void PAGED_DIALOG::ExcludeBookTitlesFromSearchIndex( wxBookCtrlBase* aBook )
+void PAGED_DIALOG::excludeFromSearchIndex( wxWindow* aWindow )
 {
+    pruneDestroyed( m_searchExcludedControls );
+    m_searchExcludedControls.emplace_back( aWindow );
+    InvalidateSearchIndex( aWindow );
 }
 
 
-void PAGED_DIALOG::InvalidateSearchIndex( wxWindow* aWindow )
+bool PAGED_DIALOG::isExcludedFromSearch( const wxWindow* aWindow ) const
 {
+    return std::ranges::any_of( m_searchExcludedControls,
+                                [aWindow]( const wxWeakRef<wxWindow>& aRef )
+                                {
+                                    return aRef.get() == aWindow;
+                                } );
 }
 
 
 void PAGED_DIALOG::ReuseSearchLabels( const wxString& aScope, const wxString& aIdentity,
                                       const std::set<size_t>& aPages )
 {
+    m_searchReuseScope = aScope;
+    m_reusableSearchPaths.clear();
+
+    SEARCH_LABEL_CACHE& cache = s_searchLabels[aScope];
+
+    // Labels describe the project they were read from, so another one starts over rather than
+    // reading the last one's wording.
+    if( cache.identity != aIdentity )
+    {
+        cache.identity = aIdentity;
+        cache.labels.clear();
+    }
+
+    // Kept as tree paths, not indices: a page added or moved later would leave an index
+    // pointing at whatever took its place.
+    for( size_t page : aPages )
+    {
+        KI_CHECK2_MSG( page < m_treebook->GetPageCount(), continue,
+                      wxS( "ReuseSearchLabels() takes pages of a tree that is already built" ) );
+
+        m_reusableSearchPaths.insert( pagePath( page ) );
+    }
 }
 
 
-void PAGED_DIALOG::fitToCurrentPage()
+void PAGED_DIALOG::ExcludeBookTitlesFromSearchIndex( wxBookCtrlBase* aBook )
 {
-    Layout();
+    if( PAGED_DIALOG* dialog = GetDialog( aBook ) )
+        dialog->excludeBookTitlesFromSearchIndex( aBook );
 }
 
 
-void PAGED_DIALOG::AppendSearchTerms( size_t aPage, std::vector<wxString>& aTerms ) const
+void PAGED_DIALOG::excludeBookTitlesFromSearchIndex( wxBookCtrlBase* aBook )
 {
+    pruneDestroyed( m_searchExcludedBookTitles );
+    m_searchExcludedBookTitles.emplace_back( aBook );
+    InvalidateSearchIndex( aBook );
+}
+
+
+void PAGED_DIALOG::InvalidateSearchIndex( wxWindow* aWindow )
+{
+    if( PAGED_DIALOG* dialog = GetDialog( aWindow ) )
+        dialog->invalidateSearchIndex( aWindow );
+}
+
+
+void PAGED_DIALOG::invalidateSearchIndex( wxWindow* aWindow )
+{
+    // A page under construction has not been read yet, and its labels are read once it is built
+    if( m_treebook->IsBuildingPage() )
+        return;
+
+    for( size_t ii = 0; ii < m_treebook->GetPageCount(); ++ii )
+    {
+        wxWindow* page = m_treebook->GetPage( ii );
+
+        if( page != aWindow && !page->IsDescendant( aWindow ) )
+            continue;
+
+        if( const wxString path = pagePath( ii ); m_reusableSearchPaths.contains( path ) )
+            s_searchLabels[m_searchReuseScope].labels.erase( path );
+
+        bool indexed = ii < m_searchLabelsPending.size() && !m_searchLabelsPending[ii];
+
+        if( indexed )
+        {
+            m_searchIndex[ii] = { pageSearchTitle( ii ) };
+            m_searchLabelsPending[ii] = true;
+            QTimer::singleShot( 0, this, [this]() { refreshSearch(); } );
+        }
+
+        return;
+    }
+}
+
+
+/// A text of a control as it is shown: without mnemonics and without the tags of a rich text.
+static wxString shownText( const QString& aText )
+{
+    QString text = Qt::mightBeRichText( aText ) ? QTextDocumentFragment::fromHtml( aText ).toPlainText()
+                                                : aText;
+
+    static const QRegularExpression mnemonic( QStringLiteral( "&(.)" ) );
+
+    return ToWxString( text.replace( mnemonic, QStringLiteral( "\\1" ) ) );
+}
+
+
+/// A control hidden by its page (all of them are hidden while the page itself is not shown).
+static bool isHiddenByPage( const QWidget* aWidget )
+{
+    return aWidget->isHidden() && aWidget->testAttribute( Qt::WA_WState_ExplicitShowHide );
+}
+
+
+/// The pages of a book: they are hidden but the current one, and all of them are searched.
+static std::optional<std::vector<QWidget*>> bookPages( QWidget* aWidget )
+{
+    std::vector<QWidget*> pages;
+
+    if( QTabWidget* tabs = qobject_cast<QTabWidget*>( aWidget ) )
+    {
+        for( int ii = 0; ii < tabs->count(); ++ii )
+            pages.push_back( tabs->widget( ii ) );
+
+        return pages;
+    }
+
+    if( QStackedWidget* stack = qobject_cast<QStackedWidget*>( aWidget ) )
+    {
+        for( int ii = 0; ii < stack->count(); ++ii )
+            pages.push_back( stack->widget( ii ) );
+
+        return pages;
+    }
+
+    return std::nullopt;
+}
+
+
+/// The controls in a widget, without the windows (the popups) and the hidden ones.
+static std::vector<QWidget*> shownChildren( QWidget* aWidget )
+{
+    std::vector<QWidget*> children;
+
+    for( QObject* object : aWidget->children() )
+    {
+        QWidget* child = qobject_cast<QWidget*>( object );
+
+        if( child && !child->isWindow() && !isHiddenByPage( child ) )
+            children.push_back( child );
+    }
+
+    return children;
+}
+
+
+void PAGED_DIALOG::collectSearchText( wxWindow* aWindow, std::vector<wxString>& aTexts ) const
+{
+    collectSearchText( aWindow->GetHandle(), aTexts );
+}
+
+
+void PAGED_DIALOG::collectSearchText( QWidget* aWidget, std::vector<wxString>& aTexts ) const
+{
+    if( isExcludedFromSearch( wxWindowFromQt( aWidget ) ) )
+        return;
+
+    auto addText = [&aTexts]( const QString& aText )
+    {
+        if( !aText.isEmpty() )
+            aTexts.push_back( shownText( aText ).Lower() );
+    };
+
+    if( std::optional<std::vector<QWidget*>> pages = bookPages( aWidget ) )
+    {
+        QTabWidget* tabs = qobject_cast<QTabWidget*>( aWidget );
+        wxWindow*   book = wxWindowFromQt( aWidget );
+        bool        titlesExcluded = std::ranges::any_of( m_searchExcludedBookTitles,
+                                                   [book]( const wxWeakRef<wxWindow>& aRef )
+                                                   {
+                                                       return aRef.get() == book;
+                                                   } );
+
+        for( size_t ii = 0; ii < pages->size(); ++ii )
+        {
+            if( tabs && !titlesExcluded )
+                addText( tabs->tabText( int( ii ) ) );
+
+            collectSearchText( ( *pages )[ii], aTexts );
+        }
+
+        return;
+    }
+
+    if( wxGrid* grid = dynamic_cast<wxGrid*>( aWidget ) )
+    {
+        for( int col = 0; col < grid->GetNumberCols(); ++col )
+            aTexts.push_back( grid->GetColLabelValue( col ).Lower() );
+
+        return;
+    }
+
+    // The widgets in these controls are their own
+    if( qobject_cast<QAbstractItemView*>( aWidget ) || qobject_cast<QComboBox*>( aWidget )
+        || qobject_cast<QAbstractSpinBox*>( aWidget ) || qobject_cast<QLineEdit*>( aWidget ) )
+    {
+        return;
+    }
+
+    if( QLabel* label = qobject_cast<QLabel*>( aWidget ) )
+        addText( label->text() );
+    else if( QAbstractButton* button = qobject_cast<QAbstractButton*>( aWidget ) )
+        addText( button->text() );
+    else if( QGroupBox* box = qobject_cast<QGroupBox*>( aWidget ) )
+        addText( box->title() );
+
+    for( QWidget* child : shownChildren( aWidget ) )
+        collectSearchText( child, aTexts );
+}
+
+
+/// The values and the choices of the controls in a widget.
+static void appendSearchValues( QWidget* aWidget, std::vector<wxString>& aTerms, bool aIncludeValues )
+{
+    auto addText = [&aTerms]( const QString& aText )
+    {
+        if( !aText.isEmpty() )
+            aTerms.push_back( ToWxString( aText ) );
+    };
+
+    if( std::optional<std::vector<QWidget*>> pages = bookPages( aWidget ) )
+    {
+        for( QWidget* page : *pages )
+            appendSearchValues( page, aTerms, aIncludeValues );
+
+        return;
+    }
+
+    if( wxGrid* grid = dynamic_cast<wxGrid*>( aWidget ) )
+    {
+        if( !aIncludeValues )
+            return;
+
+        for( int row = 0; row < grid->GetNumberRows(); ++row )
+        {
+            for( int col = 0; col < grid->GetNumberCols(); ++col )
+                aTerms.push_back( grid->GetCellValue( row, col ) );
+        }
+
+        // The text being edited in a cell is not the value of the cell yet
+        for( QLineEdit* editor : grid->findChildren<QLineEdit*>() )
+        {
+            if( editor->isVisible() )
+                addText( editor->text() );
+        }
+
+        return;
+    }
+
+    if( QComboBox* combo = qobject_cast<QComboBox*>( aWidget ) )
+    {
+        for( int ii = 0; ii < combo->count(); ++ii )
+            addText( combo->itemText( ii ) );
+
+        if( aIncludeValues && combo->isEditable() )
+            addText( combo->currentText() );
+
+        return;
+    }
+
+    if( QListWidget* list = qobject_cast<QListWidget*>( aWidget ) )
+    {
+        for( int ii = 0; ii < list->count(); ++ii )
+            addText( list->item( ii )->text() );
+
+        return;
+    }
+
+    if( QAbstractSpinBox* spin = qobject_cast<QAbstractSpinBox*>( aWidget ) )
+    {
+        if( aIncludeValues )
+            addText( spin->text() );
+
+        return;
+    }
+
+    if( QLineEdit* line = qobject_cast<QLineEdit*>( aWidget ) )
+    {
+        if( aIncludeValues && line->echoMode() == QLineEdit::Normal )
+            addText( line->text() );
+
+        return;
+    }
+
+    if( QPlainTextEdit* text = qobject_cast<QPlainTextEdit*>( aWidget ) )
+    {
+        if( aIncludeValues )
+            addText( text->toPlainText() );
+
+        return;
+    }
+
+    if( qobject_cast<QAbstractItemView*>( aWidget ) )
+        return;
+
+    for( QWidget* child : shownChildren( aWidget ) )
+        appendSearchValues( child, aTerms, aIncludeValues );
 }
 
 
 void PAGED_DIALOG::AppendControlSearchTerms( wxWindow* aWindow, std::vector<wxString>& aTerms,
                                              bool aIncludeValues )
 {
+    appendSearchValues( aWindow->GetHandle(), aTerms, aIncludeValues );
+}
+
+
+void PAGED_DIALOG::AppendSearchTerms( size_t aPage, std::vector<wxString>& aTerms ) const
+{
+    if( wxWindow* page = m_treebook->GetResolvedPage( aPage ) )
+        AppendControlSearchTerms( page, aTerms );
 }
 
 
@@ -596,6 +1158,360 @@ void PAGED_DIALOG::ReplaceSearchTerm( std::vector<wxString>& aTerms, size_t aFir
 
 void PAGED_DIALOG::AppendTextVarSearchTerms( std::vector<wxString>& aTerms ) const
 {
+    for( const auto& [name, value] : Prj().GetTextVars() )
+    {
+        aTerms.push_back( name );
+        aTerms.push_back( value );
+    }
+}
+
+
+wxString PAGED_DIALOG::pageSearchTitle( size_t aPage ) const
+{
+    wxString title = m_treebook->GetPageText( aPage );
+    int      parent = m_treebook->GetPageParent( aPage );
+
+    // Lets "schematic colors" find the Colors page under Schematic Editor
+    if( parent != wxNOT_FOUND )
+        title = m_treebook->GetPageText( parent ) + wxS( " " ) + title;
+
+    return title.Lower();
+}
+
+
+std::vector<wxString> PAGED_DIALOG::buildPageSearchIndex( size_t aPage )
+{
+    std::vector<wxString> texts;
+
+    texts.push_back( pageSearchTitle( aPage ) );
+    collectSearchText( m_treebook->ResolvePageForSearch( aPage ), texts );
+    return texts;
+}
+
+
+void PAGED_DIALOG::indexPage( size_t aPage )
+{
+    m_searchIndex[aPage] = buildPageSearchIndex( aPage );
+    m_searchLabelsPending[aPage] = false;
+
+    if( const wxString path = pagePath( aPage ); m_reusableSearchPaths.contains( path ) )
+        s_searchLabels[m_searchReuseScope].labels[path] = m_searchIndex[aPage];
+}
+
+
+void PAGED_DIALOG::onSearchIdle( wxIdleEvent& aEvent )
+{
+    aEvent.Skip();
+
+    // A page build can yield, and indexing another page inside it would restore focus out of order
+    if( !m_indexingSearch || m_indexingPage )
+        return;
+
+    auto missing = std::ranges::find( m_searchLabelsPending, true );
+
+    if( missing != m_searchLabelsPending.end() )
+    {
+        size_t           page = std::distance( m_searchLabelsPending.begin(), missing );
+        SCOPED_SET_RESET indexing( m_indexingPage, true );
+        FOCUS_KEEPER     focus;
+        bool             wasBuilt = m_treebook->GetResolvedPage( page ) != nullptr;
+
+        // Build one page per event (of the timer) so input can be handled between page constructors.
+        indexPage( page );
+
+        // Keeping every page built can exhaust the GDI handles of a Windows process
+        if( m_releaseIndexedPages && !wasBuilt && !m_treebook->IsPageActive( page ) )
+        {
+            std::vector<wxString>& values = m_releasedPageValues[page];
+
+            values.clear();
+            AppendSearchTerms( page, values );
+
+            for( wxString& value : values )
+                value.MakeLower();
+
+            m_treebook->ReleasePageBuiltForSearch( page );
+        }
+
+        focus.Restore();
+    }
+
+    if( std::ranges::find( m_searchLabelsPending, true ) != m_searchLabelsPending.end() )
+    {
+        aEvent.RequestMore();
+        return;
+    }
+
+    m_indexingSearch = false;
+    updateSearch( m_pendingSearchAction );
+}
+
+
+/// Bold for the pages found, faded for the others, plain without a search.
+static void markSearchMatch( QTreeWidgetItem* aItem, std::optional<bool> aMatch )
+{
+    QVariant font;
+    QVariant colour;
+
+    if( aMatch && *aMatch )
+    {
+        QFont bold = aItem->treeWidget()->font();
+        bold.setBold( true );
+        font = bold;
+    }
+    else if( aMatch )
+    {
+        colour = aItem->treeWidget()->palette().brush( QPalette::Disabled, QPalette::Text );
+    }
+
+    aItem->setData( 0, Qt::FontRole, font );
+    aItem->setData( 0, Qt::ForegroundRole, colour );
+}
+
+
+int PAGED_DIALOG::applySearch()
+{
+    size_t                count = m_treebook->GetPageCount();
+    std::vector<wxString> terms;
+    wxStringTokenizer     tokenizer( m_searchCtrl->GetValue().Lower(), wxS( " \t" ) );
+
+    while( tokenizer.HasMoreTokens() )
+        terms.push_back( tokenizer.GetNextToken() );
+
+    if( terms.empty() )
+    {
+        m_indexingSearch = false;
+
+        for( size_t ii = 0; ii < count; ++ii )
+        {
+            markSearchMatch( m_treebook->GetPageItemCompat( ii ), std::nullopt );
+        }
+
+        if( m_collapsedBeforeSearch )
+        {
+            restoreTreeExpansion( *m_collapsedBeforeSearch );
+            m_collapsedBeforeSearch.reset();
+        }
+
+        return wxNOT_FOUND;
+    }
+
+    if( !m_collapsedBeforeSearch )
+        m_collapsedBeforeSearch = collapsedNodes();
+
+    if( m_searchIndex.size() != count )
+    {
+        m_searchIndex.clear();
+        m_searchIndex.resize( count );
+        m_releasedPageValues.clear();
+        m_releasedPageValues.resize( count );
+
+        m_searchLabelsPending.assign( count, true );
+
+        for( size_t page = 0; page < count; ++page )
+        {
+            const wxString path = pagePath( page );
+
+            if( !m_reusableSearchPaths.contains( path ) )
+                continue;
+
+            auto cached = s_searchLabels[m_searchReuseScope].labels.find( path );
+
+            if( cached != s_searchLabels[m_searchReuseScope].labels.end() )
+            {
+                m_searchIndex[page] = cached->second;
+                m_searchLabelsPending[page] = false;
+            }
+        }
+
+        // Built pages are cheap to read, and reading the open page now keeps it from being left
+        // on the first key only because its labels were not read yet
+        for( size_t page = 0; page < count; ++page )
+        {
+            if( m_searchLabelsPending[page] && m_treebook->GetResolvedPage( page ) )
+                indexPage( page );
+        }
+
+        // Seeding each page with its own title answers the first keystroke before any page is read
+        for( size_t page = 0; page < count; ++page )
+        {
+            if( m_searchLabelsPending[page] )
+                m_searchIndex[page].push_back( pageSearchTitle( page ) );
+        }
+    }
+
+    if( std::ranges::find( m_searchLabelsPending, true ) != m_searchLabelsPending.end() )
+    {
+        m_indexingSearch = true;
+        m_searchTimer->start();
+    }
+
+    BeginSearchPass();
+
+    std::vector<bool> matches( count, false );
+    std::vector<bool> found( terms.size(), false );
+
+    auto takeTerms = [&]( const wxString& aText )
+    {
+        for( size_t jj = 0; jj < terms.size(); ++jj )
+        {
+            if( !found[jj] && aText.Contains( terms[jj] ) )
+                found[jj] = true;
+        }
+    };
+
+    auto foundEveryTerm = [&]()
+    {
+        return std::ranges::find( found, false ) == found.end();
+    };
+
+    for( size_t ii = 0; ii < count; ++ii )
+    {
+        // A page matches when every word is found somewhere on it. Testing each label for the
+        // whole query would miss words that are both on the page but in different labels.
+        std::fill( found.begin(), found.end(), false );
+
+        for( const wxString& text : m_searchIndex[ii] )
+            takeTerms( text );
+
+        // A page still waiting for its labels is matched on its title alone. Reading its
+        // values here would build it, which is what the idle pass exists to spread out.
+        if( !foundEveryTerm() && !m_searchLabelsPending[ii] )
+        {
+            // Project values can change after the label index is built.
+            std::vector<wxString> live;
+
+            AppendSearchTerms( ii, live );
+
+            for( const wxString& term : live )
+                takeTerms( term.Lower() );
+
+            if( !m_treebook->GetResolvedPage( ii ) )
+            {
+                for( const wxString& value : m_releasedPageValues[ii] )
+                    takeTerms( value );
+            }
+        }
+
+        matches[ii] = foundEveryTerm();
+    }
+
+    for( size_t ii = 0; ii < count; ++ii )
+    {
+        if( !matches[ii] )
+            continue;
+
+        for( int parent = m_treebook->GetPageParent( ii ); parent != wxNOT_FOUND;
+             parent = m_treebook->GetPageParent( parent ) )
+        {
+            matches[parent] = true;
+            m_treebook->ExpandNode( parent );
+        }
+    }
+
+    int current = m_treebook->GetSelection();
+    int target = wxNOT_FOUND;
+
+    for( size_t ii = 0; ii < count; ++ii )
+    {
+        markSearchMatch( m_treebook->GetPageItemCompat( ii ), matches[ii] );
+
+        // Keep the current match selected and skip empty category pages.
+        if( matches[ii] && ( m_treebook->IsLazyPage( ii ) || !m_treebook->GetPage( ii )->GetChildren().empty() )
+            && ( target == wxNOT_FOUND || static_cast<int>( ii ) == current ) )
+        {
+            target = static_cast<int>( ii );
+        }
+    }
+
+    return target;
+}
+
+
+void PAGED_DIALOG::refadeSearchMisses()
+{
+    for( size_t ii = 0; ii < m_treebook->GetPageCount(); ++ii )
+    {
+        QTreeWidgetItem* item = m_treebook->GetPageItemCompat( ii );
+
+        if( item->data( 0, Qt::ForegroundRole ).isValid() )
+            markSearchMatch( item, false );
+    }
+}
+
+
+void PAGED_DIALOG::refreshSearch()
+{
+    if( !m_searchCtrl->IsEmpty() )
+        updateSearch( SEARCH_ACTION::REFRESH );
+}
+
+
+void PAGED_DIALOG::onSearchText( wxCommandEvent& aEvent )
+{
+    aEvent.Skip();
+    updateSearch( SEARCH_ACTION::SELECT_PAGE );
+}
+
+
+void PAGED_DIALOG::updateSearch( SEARCH_ACTION aAction )
+{
+    FOCUS_KEEPER focus;
+    int          target = applySearch();
+
+    // Pages still being read can match later, so the query acts again once they are all read
+    if( !m_indexingSearch )
+        m_pendingSearchAction = SEARCH_ACTION::REFRESH;
+    else if( aAction != SEARCH_ACTION::REFRESH )
+        m_pendingSearchAction = aAction;
+
+    if( aAction != SEARCH_ACTION::REFRESH && target != wxNOT_FOUND && target != m_treebook->GetSelection() )
+    {
+        SCOPED_SET_RESET selecting( m_selectingSearchMatch, true );
+        m_treebook->SetSelection( target );
+    }
+
+    if( aAction == SEARCH_ACTION::FOCUS_TREE && target != wxNOT_FOUND && target == m_treebook->GetSelection() )
+    {
+        m_treebook->GetTreeCtrl()->setFocus();
+        return;
+    }
+
+    // Page construction can move focus. Keep focus on any error that prevents a page change.
+    bool vetoed = target != wxNOT_FOUND && target != m_treebook->GetSelection();
+
+    if( focus.IsIn( m_searchCtrl ) && !vetoed )
+        focus.Restore();
+}
+
+
+bool PAGED_DIALOG::onSearchKey( int aKey )
+{
+    switch( aKey )
+    {
+    case Qt::Key_Escape:
+        // The first Escape clears the search, the next one closes the dialog
+        if( m_searchCtrl->text().isEmpty() )
+            return false;
+
+        m_searchCtrl->clear();
+        return true;
+
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        // Not the default button of the dialog
+        updateSearch( SEARCH_ACTION::FOCUS_TREE );
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+
+void PAGED_DIALOG::fitToCurrentPage()
+{
+    Layout();
 }
 
 

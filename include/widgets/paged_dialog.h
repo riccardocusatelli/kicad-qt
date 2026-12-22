@@ -35,6 +35,11 @@ class WX_INFOBAR;
 class WX_TREEBOOK;
 class wxSearchCtrl;
 
+#ifdef KICAD_WX_FREE
+class QTimer;
+class QWidget;
+#endif
+
 class PAGED_DIALOG : public DIALOG_SHIM
 {
 public:
@@ -207,6 +212,15 @@ private:
     bool                               m_indexingSearch = false;
     SEARCH_ACTION                      m_pendingSearchAction = SEARCH_ACTION::REFRESH;
     bool                               m_selectingSearchMatch = false;
+
+#ifdef KICAD_WX_FREE
+    /// The keys of the search field: Escape clears it, Enter goes to the tree
+    bool onSearchKey( int aKey );
+
+    void collectSearchText( QWidget* aWidget, std::vector<wxString>& aTexts ) const;
+
+    QTimer* m_searchTimer = nullptr; ///< Reads the pages for the search, one at a time
+#endif
 
     /// Sections collapsed before the query, restored when it is cleared
     std::optional<std::set<wxString>> m_collapsedBeforeSearch;

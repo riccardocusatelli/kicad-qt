@@ -508,7 +508,7 @@ EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::PreferredCanvasType()
 }
 
 
-EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::PreferredCanvasType( QWidget* aWindow )
+EDA_DRAW_PANEL_GAL::GAL_TYPE EDA_DRAW_PANEL_GAL::PreferredCanvasType( wxWidgetArgCompat aWindow )
 {
     for( QWidget* window = aWindow; window; window = window->parentWidget() )
     {

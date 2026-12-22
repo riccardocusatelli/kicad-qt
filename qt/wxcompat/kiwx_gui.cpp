@@ -48,6 +48,7 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QMessageBox>
+#include <QPainter>
 #include <QScreen>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -1244,12 +1245,69 @@ void wxStaticBitmap::SetBitmap( const QIcon& aBitmap )
     QList<QSize> sizes = aBitmap.availableSizes();
     QSize        size = sizes.isEmpty() ? QSize( 16, 16 ) : sizes.first();
     setPixmap( aBitmap.pixmap( size ) );
+    m_icon = aBitmap;
 }
 
 
 void wxStaticBitmap::SetBitmap( const QPixmap& aBitmap )
 {
     setPixmap( aBitmap );
+    m_icon = QIcon();
+}
+
+
+void wxStaticBitmap::SetScaleMode( ScaleMode aMode )
+{
+    m_scaleMode = aMode;
+
+    if( aMode != Scale_None )
+    {
+        // The size given to the constructor is the smallest one: the layout gives the others
+        setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
+        setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
+    }
+
+    updateGeometry();
+    update();
+}
+
+
+QSize wxStaticBitmap::sizeHint() const
+{
+    return m_scaleMode == Scale_None ? QLabel::sizeHint() : minimumSize();
+}
+
+
+QSize wxStaticBitmap::minimumSizeHint() const
+{
+    return m_scaleMode == Scale_None ? QLabel::minimumSizeHint() : minimumSize();
+}
+
+
+void wxStaticBitmap::paintEvent( QPaintEvent* aEvent )
+{
+    QPixmap bitmap = pixmap();
+
+    if( m_scaleMode == Scale_None || bitmap.isNull() || width() <= 0 || height() <= 0 )
+    {
+        wxWindowCompat<QLabel>::paintEvent( aEvent );
+        return;
+    }
+
+    Qt::AspectRatioMode ratio = m_scaleMode == Scale_Fill       ? Qt::IgnoreAspectRatio
+                                : m_scaleMode == Scale_AspectFit ? Qt::KeepAspectRatio
+                                                                 : Qt::KeepAspectRatioByExpanding;
+
+    QRect target( QPoint(), bitmap.deviceIndependentSize().toSize().scaled( size(), ratio ) );
+    target.moveCenter( rect().center() );
+
+    // The size of the bundle nearest to the one shown
+    if( !m_icon.isNull() )
+        bitmap = m_icon.pixmap( target.size(), devicePixelRatioF() );
+
+    QPainter painter( this );
+    painter.setRenderHint( QPainter::SmoothPixmapTransform );
+    painter.drawPixmap( target, bitmap );
 }
 
 

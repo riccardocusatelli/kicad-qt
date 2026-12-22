@@ -29,7 +29,7 @@
 #include "grid_tricks.h"
 #include "ki_exception.h"
 #include "pcm_task_manager.h"
-#include "pgm_base.h"
+#include "pgm_gui.h"
 #include "settings/common_settings.h"
 #include "settings/kicad_settings.h"
 #include "settings/settings_manager.h"
@@ -38,6 +38,7 @@
 
 #include <api/api_plugin_manager.h>
 #include <fstream>
+#include <gui_reporters.h>
 #include <kiplatform/ui.h>
 #include <launch_ext.h>
 #include <reporter.h>
@@ -74,7 +75,7 @@ static void reloadApiPluginsIfNeeded( const std::unordered_set<PCM_PACKAGE_TYPE>
 
     KISTATUSBAR* statusBar = dynamic_cast<KISTATUSBAR*>( aParentFrame->GetStatusBar() );
     std::shared_ptr<REPORTER> reporter = std::make_shared<STATUSBAR_WARNING_REPORTER>( statusBar, wxS( "plugin" ) );
-    Pgm().GetPluginManager().ReloadPlugins( std::nullopt, reporter );
+    PgmGui().GetPluginManager().ReloadPlugins( std::nullopt, reporter );
 }
 
 

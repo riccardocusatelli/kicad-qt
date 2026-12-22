@@ -340,7 +340,7 @@ bool PROPERTIES_PANEL::getItemValue( EDA_ITEM* aItem, PROPERTY_BASE* aProperty, 
 }
 
 
-static bool sameChoices( const wxPGChoices& aFirst, const wxPGChoices& aOther )
+static bool sameChoices( const PROPERTY_CHOICES& aFirst, const PROPERTY_CHOICES& aOther )
 {
     if( aFirst.GetCount() != aOther.GetCount() )
         return false;

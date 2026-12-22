@@ -57,6 +57,23 @@ public:
     /// The window of a page (made now if it is a lazy page).
     wxWindow* ResolvePage( size_t aPage );
 
+    /**
+     * The window of a page, made for the search of the pages: a lazy page made here takes no part
+     * in the validation and in the transfers until it is shown (or given by ResolvePage()).
+     */
+    wxWindow* ResolvePageForSearch( size_t aPage );
+
+    /// Delete the contents of a lazy page made for the search and never shown (made again later).
+    void ReleasePageBuiltForSearch( size_t aPage );
+
+    /// True if the page takes part in the validation and in the transfers.
+    bool IsPageActive( size_t aPage ) const;
+
+    bool IsLazyPage( size_t aPage ) const;
+
+    /// True while the contents of a lazy page are made.
+    bool IsBuildingPage() const { return m_buildingPage; }
+
     /// The page, or the contents of a lazy page (nullptr when not made yet).
     wxWindow* GetResolvedPage( size_t aPage );
 
@@ -71,6 +88,12 @@ public:
 
         return wxNOT_FOUND;
     }
+
+private:
+    friend class LAZY_PAGE;
+
+    bool m_resolvingForSearch = false;
+    bool m_buildingPage = false;
 };
 
 #endif // WX_TREEBOOK_H

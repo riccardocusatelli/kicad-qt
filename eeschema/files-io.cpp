@@ -1362,7 +1362,7 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
             includeExternSheets = newProjectHook.GetIncludeExternSheets();
         }
 
-        msg = getSaveAsCollision( Schematic(), screens, fn, newFileName, saveCopy, copySubsheets,
+        msg = GetSaveAsCollision( Schematic(), screens, fn, newFileName, saveCopy, copySubsheets,
                                   includeExternSheets );
 
         if( !msg.IsEmpty() )

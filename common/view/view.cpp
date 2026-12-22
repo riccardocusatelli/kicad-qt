@@ -2776,6 +2776,10 @@ void VIEW::InitPreview()
    m_uiPreview.reset( new KIGFX::VIEW_GROUP() );
    m_uiPreview->SetLayer( LAYER_UI_START );
    Add( m_uiPreview.get() );
+
+   // Only the board view makes the UI layers display only: elsewhere a query of the items of the
+   // document (Select All in the schematic) would return the group
+   SetLayerDisplayOnly( LAYER_UI_START );
 }
 
 

@@ -218,6 +218,28 @@ public:
     void SetBitmap( const QIcon& aBitmap );
     void SetBitmap( const QPixmap& aBitmap );
     wxBitmap GetBitmap() const { return wxBitmap( pixmap() ); }
+
+    enum ScaleMode
+    {
+        Scale_None,
+        Scale_Fill,
+        Scale_AspectFit,
+        Scale_AspectFill
+    };
+
+    /// How the bitmap fills the control: scaled, it takes the size the layout gives to it.
+    void SetScaleMode( ScaleMode aMode );
+    ScaleMode GetScaleMode() const { return m_scaleMode; }
+
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
+protected:
+    void paintEvent( QPaintEvent* aEvent ) override;
+
+private:
+    ScaleMode m_scaleMode = Scale_None;
+    QIcon     m_icon; ///< The bitmap in all its sizes, when it was given as a bundle
 };
 
 
@@ -1104,6 +1126,12 @@ public:
     bool DeleteAllPages();
 
     QTreeWidget* GetTreeCtrl() const { return m_tree; }
+
+    /// The item of a page in the tree.
+    QTreeWidgetItem* GetPageItemCompat( size_t aPage ) const
+    {
+        return aPage < m_pages.size() ? m_pages[aPage].m_item : nullptr;
+    }
 
     void SetFitToCurrentPage( bool ) {}
     void InvalidateBestSize() {}

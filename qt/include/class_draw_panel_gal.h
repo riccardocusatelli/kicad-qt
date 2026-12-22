@@ -104,7 +104,7 @@ public:
 
     /// The canvas type of a panel under @a aWindow: the one of the editor that holds it, if any,
     /// otherwise PreferredCanvasType().
-    static GAL_TYPE PreferredCanvasType( QWidget* aWindow );
+    static GAL_TYPE PreferredCanvasType( wxWidgetArgCompat aWindow );
 
     /// True for a canvas drawn on the GPU, which keeps cached layers between frames.
     static bool IsAccelerated( GAL_TYPE aCanvasType )

@@ -38,6 +38,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QScreen>
 #include <QTimer>
 #include <QWindow>
@@ -769,6 +771,93 @@ void test3DViewerRoundTrip( PCB_EDIT_FRAME* aFrame, const QString& aScreenshot )
 
 
 /**
+ * The search field of the preferences: the pages found are bold and the others are not, the pages
+ * not shown yet are read, Escape clears the search and keeps the dialog open.
+ */
+void testPreferencesSearch( QDialog* aDialog, const QString& aScreenshot )
+{
+    PAGED_DIALOG* dialog = dynamic_cast<PAGED_DIALOG*>( aDialog );
+    wxSearchCtrl* search = nullptr;
+
+    for( QLineEdit* edit : aDialog->findChildren<QLineEdit*>() )
+    {
+        if( !search )
+            search = dynamic_cast<wxSearchCtrl*>( edit );
+    }
+
+    check( dialog && search, "the preferences have a search field" );
+
+    if( !dialog || !search )
+        return;
+
+    WX_TREEBOOK* book = dialog->GetTreebook();
+    QSize        size = aDialog->size();
+
+    auto found = [&]()
+    {
+        int count = 0;
+
+        for( size_t i = 0; i < book->GetPageCount(); ++i )
+        {
+            QVariant font = book->GetPageItemCompat( i )->data( 0, Qt::FontRole );
+
+            if( font.isValid() && font.value<QFont>().bold() )
+                count++;
+        }
+
+        return count;
+    };
+
+    auto marked = [&]()
+    {
+        for( size_t i = 0; i < book->GetPageCount(); ++i )
+        {
+            if( book->GetPageItemCompat( i )->data( 0, Qt::FontRole ).isValid() )
+                return true;
+        }
+
+        return false;
+    };
+
+    book->SetSelection( 0 );
+    search->setFocus();
+
+    // A check box of the editing options of the boards: its page is not made yet, no title has it
+    search->setText( QStringLiteral( "flip board items" ) );
+
+    QElapsedTimer waited;
+    waited.start();
+
+    // The pages are read one at a time, between the events
+    while( found() == 0 && waited.elapsed() < 60000 )
+        settle( 50 );
+
+    int matches = found();
+
+    std::printf( "  preferences search: %d of %d pages found in %lld ms\n", matches,
+                 int( book->GetPageCount() ), static_cast<long long>( waited.elapsed() ) );
+    check( matches > 0 && matches < int( book->GetPageCount() ),
+           "the search finds the pages by the text of their controls" );
+    check( book->GetSelection() > 0, "the first page found is shown" );
+    check( aDialog->width() <= size.width() + 400, "the search does not grow the dialog to all its pages" );
+
+    if( !aScreenshot.isEmpty() )
+    {
+        QString path = aScreenshot;
+        path.replace( QStringLiteral( ".png" ), QStringLiteral( "-preferences-search.png" ) );
+        aDialog->grab().save( path );
+    }
+
+    QKeyEvent escape( QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier );
+    QApplication::sendEvent( search, &escape );
+    settle( 100 );
+
+    check( aDialog->isVisible() && search->text().isEmpty() && !marked(),
+           "Escape clears the search and keeps the preferences open" );
+}
+
+
+/**
  * The editor of the custom rules (board setup): a styled text control with the numbers of its
  * lines in its margin (margin 0 of Scintilla, of the type wxSTC_MARGIN_NUMBER).
  */
@@ -1103,6 +1192,12 @@ void testPcbEditor( KIWAY& aKiway, const wxString& aBoardFile, const QString& aS
                     } );
 
         check( prefPages >= 25, "the preferences show their pages" );
+
+        testDialog( toolMgr, ACTIONS::openPreferences, "preferences search", aScreenshot, "Cancel",
+                    [&]( QDialog* aDialog )
+                    {
+                        testPreferencesSearch( aDialog, aScreenshot );
+                    } );
         testDialog( toolMgr, ACTIONS::configurePaths, "paths", aScreenshot, "Cancel" );
         testDialog( toolMgr, ACTIONS::showFootprintLibTable, "footprint libraries", aScreenshot,
                     "Cancel" );

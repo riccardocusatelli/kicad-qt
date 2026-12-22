@@ -28,6 +28,8 @@
 
 #include <widgets/wx_treebook.h>
 
+#include <scoped_set_reset.h>
+
 #include <QShowEvent>
 #include <QVBoxLayout>
 
@@ -39,10 +41,12 @@
 class LAZY_PAGE : public wxPanel
 {
 public:
-    LAZY_PAGE( QWidget* aParent, std::function<wxWindow*( wxWindow* aParent )> aLazyCtor ) :
-            wxPanel( aParent, wxID_ANY ),
+    LAZY_PAGE( WX_TREEBOOK* aBook, std::function<wxWindow*( wxWindow* aParent )> aLazyCtor ) :
+            wxPanel( aBook, wxID_ANY ),
+            m_book( aBook ),
             m_lazyCtor( std::move( aLazyCtor ) ),
-            m_contents( nullptr )
+            m_contents( nullptr ),
+            m_active( false )
     {
         m_layout = new QVBoxLayout( this );
         m_layout->setContentsMargins( 0, 0, 0, 0 );
@@ -50,9 +54,14 @@ public:
 
     wxWindow* Resolve()
     {
-        if( !m_contents )
+        bool made = !m_contents;
+
+        if( made )
+            build();
+
+        if( !m_active )
         {
-            m_contents = m_lazyCtor( this );
+            m_active = true;
             m_layout->addWidget( m_contents->GetHandle(), 1 );
 
             // A window made in a shown page is hidden until it is shown (and a hidden window
@@ -60,11 +69,41 @@ public:
             m_contents->GetHandle()->setVisible( !isHidden() );
             m_layout->activate();
 
-            wxTransferDataToWindowCompat( m_contents->GetHandle() );
+            if( made )
+                wxTransferDataToWindowCompat( m_contents->GetHandle() );
         }
 
         return m_contents;
     }
+
+    /**
+     * The contents made only to be read by the search.  They are not in the layout: the sizes of
+     * the pages not shown would make the dialog grow while it searches.
+     */
+    wxWindow* ResolveForSearch()
+    {
+        if( !m_contents )
+        {
+            build();
+            wxTransferDataToWindowCompat( m_contents->GetHandle() );
+
+            // Some panels make their last controls in Show() (the swatches of the colours)
+            m_contents->Show( true );
+        }
+
+        return m_contents;
+    }
+
+    void Release()
+    {
+        if( m_active || !m_contents )
+            return;
+
+        m_contents->Destroy();
+        m_contents = nullptr;
+    }
+
+    bool IsActive() const { return m_active; }
 
     /// The contents of the page, nullptr when it was not made yet.
     wxWindow* Contents() const { return m_contents; }
@@ -77,12 +116,12 @@ public:
 
     bool TransferDataFromWindow() override
     {
-        return m_contents ? wxTransferDataFromWindowCompat( m_contents->GetHandle() ) : true;
+        return m_active ? wxTransferDataFromWindowCompat( m_contents->GetHandle() ) : true;
     }
 
     bool Validate() override
     {
-        return m_contents ? wxValidateCompat( m_contents->GetHandle() ) : true;
+        return m_active ? wxValidateCompat( m_contents->GetHandle() ) : true;
     }
 
     long GetContentsStyle() const
@@ -104,10 +143,18 @@ protected:
     }
 
 private:
+    void build()
+    {
+        SCOPED_SET_RESET building( m_book->m_buildingPage, true );
+        m_contents = m_lazyCtor( this );
+    }
+
+    WX_TREEBOOK*                                  m_book;
     std::function<wxWindow*( wxWindow* aParent )> m_lazyCtor;
 
     QVBoxLayout* m_layout;
     wxWindow*    m_contents;
+    bool         m_active; ///< Shown, or given for its edition: validated and transferred
 };
 
 
@@ -156,8 +203,39 @@ wxWindow* WX_TREEBOOK::ResolvePage( size_t aPage )
 {
     wxWindow* page = GetPage( aPage );
 
+    // The pages made by the constructor of a page made for the search are for the search too
     if( LAZY_PAGE* lazyPage = dynamic_cast<LAZY_PAGE*>( page ) )
-        return lazyPage->Resolve();
+        return m_resolvingForSearch ? lazyPage->ResolveForSearch() : lazyPage->Resolve();
 
     return page;
+}
+
+
+wxWindow* WX_TREEBOOK::ResolvePageForSearch( size_t aPage )
+{
+    SCOPED_SET_RESET resolvingForSearch( m_resolvingForSearch, true );
+
+    return ResolvePage( aPage );
+}
+
+
+void WX_TREEBOOK::ReleasePageBuiltForSearch( size_t aPage )
+{
+    if( LAZY_PAGE* lazyPage = dynamic_cast<LAZY_PAGE*>( GetPage( aPage ) ) )
+        lazyPage->Release();
+}
+
+
+bool WX_TREEBOOK::IsPageActive( size_t aPage ) const
+{
+    if( LAZY_PAGE* lazyPage = dynamic_cast<LAZY_PAGE*>( GetPage( aPage ) ) )
+        return lazyPage->IsActive();
+
+    return true;
+}
+
+
+bool WX_TREEBOOK::IsLazyPage( size_t aPage ) const
+{
+    return dynamic_cast<LAZY_PAGE*>( GetPage( aPage ) ) != nullptr;
 }
